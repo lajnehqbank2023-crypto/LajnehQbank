@@ -9,15 +9,6 @@ const say = (text) => ($("msg").textContent = text);
     $("auth").textContent = "Log out";
     $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
   }
-  if ($("login")) $("login").onsubmit = async (e) => {
-    e.preventDefault();
-    const creds = Object.fromEntries(new FormData(e.target));
-    const signUp = e.submitter?.value === "up";
-    const { data, error } = signUp ? await db.auth.signUp(creds) : await db.auth.signInWithPassword(creds);
-    if (error) return say(error.message);
-    if (!data.session) return say("Check your email to confirm your account, then log in.");
-    location.href = "subjects.html";
-  };
   if ($("subjects")) {
     if (!session) return location.replace("login.html");
     const { data, error } = await db.from("subjects").select("id,name").order("name");
