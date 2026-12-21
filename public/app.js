@@ -64,22 +64,128 @@ let latest;
 async function showQuestions(subject) {
   latest = subject.id;
   say("Loading questions…");
-  const { data, error } = await db.from("questions").select("id,question,answer").eq("subject_id", subject.id).order("id");
+  const [qs, at] = await Promise.all([
+    db.from("questions").select("id,question,answer").eq("subject_id", subject.id).order("id"),
+    db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false }),
+  ]);
   if (latest !== subject.id) return;
-  if (error) return say("Couldn't load questions. Choose the course again.");
-  say(data.length ? "" : "No questions in this course yet.");
-  $("questions").replaceChildren(el("h2", subject.name), ...data.map((q) => {
-    const d = el("details", "");
-    d.append(el("summary", q.question), el("p", q.answer));
-    for (const [label, correct] of [["I got it right", true], ["I got it wrong", false]]) {
-      const b = el("button", label);
-      b.className = "btn alt";
-      b.onclick = async () => {
-        const { error } = await db.from("attempts").insert({ question_id: q.id, correct });
-        say(error ? "Couldn't save your answer. Try again." : "Saved to your progress.");
-      };
-      d.append(b);
-    }
-    return d;
-  }));
+  if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
+  const all = qs.data;
+  if (!all.length) return say("No questions in this course yet.");
+  say("");
+
+  // Each question's newest result: true, false, or undefined when unsolved
+  const last = new Map();
+  for (const a of at.data) if (!last.has(a.question_id)) last.set(a.question_id, a.correct);
+  const filters = {
+    "All questions": () => true,
+    Correct: (q) => last.get(q.id) === true,
+    Incorrect: (q) => last.get(q.id) === false,
+    Unsolved: (q) => !last.has(q.id),
+  };
+  let filter = "All questions";
+  let count = Math.min(20, all.length);
+
+  const make = (tag, cls, ...kids) => {
+    const n = Object.assign(document.createElement(tag), { className: cls });
+    n.append(...kids);
+    return n;
+  };
+  const button = (cls, text, onclick) => Object.assign(make("button", cls, text), { type: "button", onclick });
+  const content = make("div", "content");
+  const tabs = [["Sessions", setup], ["Read mode", read]].map(([name, open]) => {
+    const t = button("tab", name, () => { select(t); open(); });
+    t.open = open;
+    return t;
+  });
+  const select = (tab) => tabs.forEach((t) => t.setAttribute("aria-pressed", t === tab));
+  const side = make("aside", "side",
+    button("tab", "‹ All courses", () => document.querySelector('nav a[href="subjects.html"]').click()),
+    el("h2", subject.name), ...tabs);
+  $("questions").replaceChildren(make("div", "course", side, content));
+  select(tabs[0]);
+  setup();
+
+  async function save(q, correct) {
+    const { error } = await db.from("attempts").insert({ question_id: q.id, correct });
+    if (!error) last.set(q.id, correct);
+    say(error ? "Couldn't save your answer. Try again." : "Saved to your progress.");
+    return !error;
+  }
+
+  function setup() {
+    say("");
+    const pool = () => all.filter(filters[filter]);
+    const slider = Object.assign(document.createElement("input"), { type: "range", min: 1 });
+    slider.setAttribute("aria-label", "Number of questions");
+    const number = el("output", "");
+    const available = el("small", "");
+    const summary = el("p", "");
+    const start = button("btn start", "", () => play(pool().slice().sort(() => Math.random() - 0.5).slice(0, count)));
+    const update = () => {
+      const size = pool().length;
+      const n = Math.min(count, size);
+      slider.max = Math.max(size, 1);
+      slider.value = n;
+      slider.disabled = start.disabled = !size;
+      number.textContent = n;
+      available.textContent = size + " available";
+      summary.textContent = filter + " · " + n + (n === 1 ? " question" : " questions");
+      start.textContent = size ? "Start session" : "No questions match";
+    };
+    slider.oninput = () => { count = Number(slider.value); update(); };
+    const chips = Object.keys(filters).map((name) => {
+      const c = button("chip", name, () => {
+        filter = name;
+        chips.forEach((x) => x.setAttribute("aria-pressed", x === c));
+        update();
+      });
+      c.setAttribute("aria-pressed", name === filter);
+      return c;
+    });
+    content.replaceChildren(
+      make("div", "card", el("h3", "Filter by progress"), make("div", "chips", ...chips)),
+      make("div", "card", el("h3", "Number of questions"), available, make("div", "range", slider, number)),
+      make("div", "card", el("h3", "Session summary"), summary, start));
+    update();
+  }
+
+  function play(list) {
+    let i = 0, score = 0;
+    const step = () => {
+      say("");
+      if (i === list.length) {
+        content.replaceChildren(make("div", "card", el("h3", "Session finished"),
+          el("p", "You got " + score + " of " + list.length + " right."), button("btn", "New session", setup)));
+        return;
+      }
+      const q = list[i];
+      const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
+      const answer = el("p", q.answer);
+      answer.className = "answer";
+      const marks = make("div", "");
+      answer.hidden = marks.hidden = true;
+      for (const [label, correct] of [["I got it right", true], ["I got it wrong", false]]) {
+        marks.append(button("btn alt", label, async () => {
+          marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          if (await save(q, correct)) {
+            if (!content.contains(marks)) return;
+            score += correct;
+            i++;
+            step();
+          } else marks.querySelectorAll("button").forEach((b) => (b.disabled = false));
+        }));
+      }
+      const reveal = button("btn", "Show answer", () => { answer.hidden = marks.hidden = false; reveal.hidden = true; });
+      content.replaceChildren(make("div", "card",
+        el("small", "Question " + (i + 1) + " of " + list.length), bar, el("h3", q.question), reveal, answer, marks,
+        button("chip", "End session", setup)));
+    };
+    step();
+  }
+
+  function read() {
+    say("");
+    content.replaceChildren(...all.map((q) => make("details", "", el("summary", q.question), el("p", q.answer))));
+  }
 }
