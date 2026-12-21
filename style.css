@@ -21,3 +21,17 @@ input{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;font:inherit;
 details{margin-top:.75rem;padding:1rem 1.25rem;background:var(--bg);border:1px solid var(--line);border-radius:12px}
 #questions details{background:var(--card)}
 summary{cursor:pointer;font-weight:500}details[open] summary{color:var(--blue)}
+
+/* Header and type */
+body{font-size:18px;line-height:1.7}
+h1{font-size:clamp(2.4rem,7vw,4.5rem);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+h2{font-size:clamp(1.6rem,3.5vw,2.25rem);line-height:1.25}
+.lead{font-size:clamp(1.1rem,2vw,1.35rem)}
+nav{top:12px;max-width:70rem;width:calc(100% - 24px);margin:12px auto 0;padding:.6rem .8rem .6rem 1rem;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);box-shadow:0 10px 30px #00719f1f}
+nav span{display:flex;align-items:center;gap:.4rem;font-size:1rem;white-space:nowrap}
+nav span a{margin:0;padding:.45rem .9rem;border-radius:999px}
+nav span a:hover{background:var(--bg)}
+nav #auth,nav #auth:hover{background:var(--blue);color:var(--on)}
+.logo{height:42px}
+.btn{font-size:1.05rem;padding:.8rem 1.8rem}
+@media(max-width:420px){.logo{height:34px}nav span a{padding:.4rem .6rem}}
