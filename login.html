@@ -2,12 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Log in | Question Bank</title><link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="subjects.html">Subjects</a> <a href="login.html" id="auth">Log in</a></span></nav>
-<main class="narrow auth"><img src="logo.png" alt="لجنة الطب والجراحة"><h1>Welcome</h1>
-<p>Log in or create an account to practise questions.</p>
-<form id="login"><label>Email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
-<label>Password<input type="password" name="password" id="pass" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></label>
-<label class="check"><input type="checkbox" onchange="document.getElementById('pass').type=this.checked?'text':'password'"> Show password</label>
-<button class="btn" value="in">Log in</button><button class="btn alt" value="up">Create account</button></form>
+<main class="narrow auth"><img src="logo.png" alt="لجنة الطب والجراحة">
+<form id="in"><h1>Log in</h1><label>Mobile number<input type="tel" name="phone" required placeholder="07XXXXXXXX" autocomplete="tel"></label><label>Password<input type="password" name="password" required minlength="8" autocomplete="current-password"></label><button class="btn">Log in</button>
+<p><a href="#" data-show="up">Create account</a> | <a href="#" data-show="forgot">Forgot password?</a></p></form>
+<form id="up" hidden><h1>Create account</h1><label>Full name<input name="full_name" required autocomplete="name"></label>
+<label>Year<select name="year" required><option value="">Choose your year</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5</option><option value="6">Year 6</option></select></label>
+<label>Mobile number<input type="tel" name="phone" required placeholder="07XXXXXXXX" autocomplete="tel"></label><label>Email<input type="email" name="email" required autocomplete="email"></label><label>Password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn">Create account</button><p><a href="#" data-show="in">Back to log in</a></p></form>
+<form id="forgot" hidden><h1>Reset password</h1><label>Email<input type="email" name="email" required autocomplete="email"></label><button class="btn">Send reset link</button><p><a href="#" data-show="in">Back to log in</a></p></form>
+<form id="new" hidden><h1>New password</h1><label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn">Save password</button></form>
 <p id="msg" role="status"></p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<script src="config.js"></script><script src="app.js"></script><script src="auth.js"></script></body></html>
