@@ -1,11 +1,51 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Home | Question Bank</title><link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<title>Home | Question Bank</title><link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><style>
+.home{max-width:none;padding:0}.wrap{max-width:68rem;margin:auto;padding:3rem 1.25rem}
+.intro{min-height:0}h1 span{color:var(--sky);display:block}
+.mock{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.5rem;box-shadow:0 24px 60px #00719f2e}
+.mock button{display:block;width:100%;text-align:start;margin-top:.6rem;padding:.7rem 1rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.mock button.ok{border-color:#1f9d63;background:#1f9d6326}.mock button.no{border-color:#d64545;background:#d6454526}
+.steps,.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem}
+.steps{background:var(--card);border-radius:18px;padding:1.5rem;text-align:center;box-shadow:0 10px 35px #00719f1a}
+.steps b{display:block;font-size:1.5rem;color:var(--blue)}
+.tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:start}.tools input{flex:1 1 16rem;width:auto;margin:0;background:var(--card)}
+.year h2{border-inline-start:5px solid var(--sky);padding-inline-start:.8rem;margin-top:2.5rem}
+.courses a{display:flex;align-items:end;min-height:11rem;padding:1.25rem;border-radius:16px;color:#fff;font-weight:700;font-size:1.2rem;text-decoration:none;background:linear-gradient(160deg,#00adef,#1d2f3b 80%)}
+.cta{background:#00719f;color:#fff;text-align:center}.cta .btn{background:#fff;color:#00719f;border-color:#fff}
+footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
+[hidden]{display:none!important}
+</style></head><body>
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="subjects.html">Subjects</a> <a href="login.html" id="auth">Log in</a></span></nav>
-<main class="home"><div class="intro"><div><h1>Practise one question at a time.</h1>
-<p class="lead">Pick a subject, try each question yourself, then open the answer to check.</p>
-<a class="btn" href="subjects.html">Browse subjects</a> <a class="btn alt" href="login.html">Log in</a></div>
-<div class="demo"><img src="logo.png" alt="لجنة الطب والجراحة"><p>Try one now</p>
-<details><summary>Which chamber of the heart pumps blood into the aorta?</summary><p>The left ventricle.</p></details></div></div></main>
+<main class="home">
+<div class="wrap intro"><div><h1>Study the questions <span>that matter</span></h1>
+<p class="lead">The question bank of the Medicine and Surgery Committee. Practise by subject and check your answers as you go.</p>
+<a class="btn" href="#courses">Browse courses</a></div>
+<div class="mock"><b>Which vessel carries oxygenated blood from the lungs?</b>
+<button>Pulmonary artery</button><button data-ok>Pulmonary vein</button><button>Superior vena cava</button><p id="result" role="status"></p></div></div>
+<div class="wrap"><div class="steps"><div><b>Choose</b>your subject</div><div><b>Answer</b>at your own pace</div><div><b>Review</b>what you missed</div></div></div>
+<div class="wrap" id="courses"><div class="tools"><input id="search" type="search" placeholder="Search courses" aria-label="Search courses"></div>
+<section class="year"><h2>First year</h2><div class="courses"><a href="subjects.html">Biochemistry</a><a href="subjects.html">Cell Biology</a><a href="subjects.html">Medical Physics</a><a href="subjects.html">Terminology</a></div></section>
+<section class="year"><h2>Second year</h2><div class="courses"><a href="subjects.html">Immunology</a><a href="subjects.html">Pharmacology</a><a href="subjects.html">Microbiology</a><a href="subjects.html">Pathology</a></div></section>
+<p id="none" hidden>No courses match your search.</p></div>
+<div class="cta"><div class="wrap"><h2>Ready to start studying?</h2><a class="btn" href="login.html">Create account</a></div></div>
+<footer>Medicine and Surgery Committee (لجنة الطب والجراحة)</footer>
+</main>
+<script>
+document.querySelectorAll('.mock button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.mock button').forEach(x=>x.className='');
+  const ok='ok' in b.dataset; b.className=ok?'ok':'no';
+  document.getElementById('result').textContent=ok?'Correct.':'Not quite. Try again.';
+});
+document.getElementById('search').oninput=e=>{
+  const q=e.target.value.trim().toLowerCase(); let any=false;
+  document.querySelectorAll('.year').forEach(y=>{
+    let shown=false;
+    y.querySelectorAll('a').forEach(a=>{a.hidden=!a.textContent.toLowerCase().includes(q); shown=shown||!a.hidden;});
+    y.hidden=!shown; any=any||shown;
+  });
+  document.getElementById('none').hidden=any;
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script><script src="app.js"></script></body></html>
