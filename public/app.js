@@ -1,3 +1,21 @@
+// Light / dark mode: follows the device until the student chooses
+const root = document.documentElement;
+let saved;
+try { saved = localStorage.getItem("theme"); } catch {}
+root.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const toggle = document.createElement("button");
+toggle.type = "button";
+toggle.className = "theme";
+toggle.setAttribute("aria-label", "Switch light or dark mode");
+const icon = () => (toggle.textContent = root.dataset.theme === "dark" ? "☀️" : "🌙");
+toggle.onclick = () => {
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+  icon();
+};
+icon();
+document.querySelector("nav span, aside")?.append(toggle);
+
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
