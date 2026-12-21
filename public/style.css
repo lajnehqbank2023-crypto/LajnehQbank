@@ -1,5 +1,5 @@
-:root{--bg:#f4f9fc;--card:#fff;--ink:#2c3a43;--muted:#5d6d77;--blue:#00719f;--sky:#00adef;--line:#d8e6ee;--on:#fff;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#10181e;--card:#19242c;--ink:#e9f1f5;--muted:#a3b4be;--blue:#33c0f3;--line:#2e3f4a;--on:#08161e}}
+:root{--bg:#f4f9fc;--card:#fff;--ink:#2c3a43;--muted:#5d6d77;--blue:#00719f;--sky:#00adef;--line:#d8e6ee;--on:#fff;color-scheme:light}
+:root[data-theme="dark"]{--bg:#10181e;--card:#19242c;--ink:#e9f1f5;--muted:#a3b4be;--blue:#33c0f3;--line:#2e3f4a;--on:#08161e;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif}
 nav{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:.7rem 5vw;background:var(--card);border-bottom:1px solid var(--line)}
@@ -46,3 +46,11 @@ nav #auth,nav #auth:hover{background:var(--blue);color:var(--on)}
 
 .auth select{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .auth [hidden]{display:none}
+
+/* Bigger header and theme button */
+nav{padding:.8rem 1rem .8rem 1.25rem}
+nav span{font-size:1.2rem;font-weight:700}
+nav span a{padding:.55rem 1.1rem}
+.logo{height:52px}
+.theme{font:inherit;font-size:1.25rem;line-height:1;width:2.75rem;height:2.75rem;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+@media(max-width:480px){nav{padding:.5rem .6rem}nav span{font-size:1rem;gap:.15rem}nav span a{padding:.4rem .55rem}.logo{height:34px}.theme{width:2.2rem;height:2.2rem;font-size:1rem}}
