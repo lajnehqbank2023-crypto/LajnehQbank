@@ -31,7 +31,7 @@ nav{top:12px;max-width:70rem;width:calc(100% - 24px);margin:12px auto 0;padding:
 nav span{display:flex;align-items:center;gap:.4rem;font-size:1rem;white-space:nowrap}
 nav span a{margin:0;padding:.45rem .9rem;border-radius:999px}
 nav span a:hover{background:var(--bg)}
-nav #auth,nav #auth:hover{background:var(--blue);color:var(--on)}
+nav span a[aria-current],nav span a[aria-current]:hover{background:var(--blue);color:var(--on)}
 .logo{height:42px}
 .btn{font-size:1.05rem;padding:.8rem 1.8rem}
 @media(max-width:420px){.logo{height:34px}nav span a{padding:.4rem .6rem}}
