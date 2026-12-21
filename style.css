@@ -35,3 +35,11 @@ nav #auth,nav #auth:hover{background:var(--blue);color:var(--on)}
 .logo{height:42px}
 .btn{font-size:1.05rem;padding:.8rem 1.8rem}
 @media(max-width:420px){.logo{height:34px}nav span a{padding:.4rem .6rem}}
+
+/* Login */
+.auth{text-align:center;margin:2rem auto;width:calc(100% - 24px)}
+.auth>img{width:11rem;max-width:100%;background:#fff;border-radius:12px;padding:.5rem}
+.auth h1{font-size:2rem;margin:.75rem 0 0}
+.auth form{text-align:start}.auth .btn{width:100%;margin:0 0 .6rem}
+.check{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;font-size:1rem}
+.check input{width:auto;margin:0}
