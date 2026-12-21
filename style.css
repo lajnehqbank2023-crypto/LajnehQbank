@@ -43,3 +43,6 @@ nav #auth,nav #auth:hover{background:var(--blue);color:var(--on)}
 .auth form{text-align:start}.auth .btn{width:100%;margin:0 0 .6rem}
 .check{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;font-size:1rem}
 .check input{width:auto;margin:0}
+
+.auth select{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.auth [hidden]{display:none}
