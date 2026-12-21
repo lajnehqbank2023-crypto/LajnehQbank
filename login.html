@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in | Question Bank</title><link rel="icon" href="logo.png"><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="subjects.html">Subjects</a> <a href="login.html" id="auth">Log in</a></span></nav>
+<main class="narrow"><h1>Log in</h1>
+<form id="login"><label>Email<input type="email" name="email" required autocomplete="email"></label>
+<label>Password<input type="password" name="password" required minlength="8" autocomplete="current-password"></label>
+<button class="btn" value="in">Log in</button> <button class="btn alt" value="up">Create account</button></form>
+<p id="msg" role="status"></p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="app.js"></script></body></html>
