@@ -30,7 +30,7 @@ handle("in", async ({ phone, password }) => {
   if (error) return say("Couldn't log in. Check your number and password, and that you've confirmed your email.");
   const { error: failed } = await db.auth.setSession(data);
   if (failed) return say(failed.message);
-  location.href = "subjects.html";
+  location.href = "dashboard.html";
 });
 
 handle("up", async ({ email, password, full_name, year, phone }) => {
@@ -47,5 +47,5 @@ handle("forgot", async ({ email }) => {
 handle("new", async ({ password }) => {
   const { error } = await db.auth.updateUser({ password });
   if (error) return say("Couldn't save the password. Request a new reset link.");
-  location.href = "subjects.html";
+  location.href = "dashboard.html";
 });
