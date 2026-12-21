@@ -32,19 +32,38 @@ const say = (text) => ($("msg").textContent = text);
     if (!session) return location.replace("login.html");
     const { data, error } = await db.from("subjects").select("id,name").order("name");
     if (error) return say("Couldn't load subjects. Refresh to try again.");
-    say(data.length ? "Choose a subject." : "No subjects yet.");
     for (const s of data) {
       const b = el("button", s.name);
-      b.onclick = () => showQuestions(s);
+      b.onclick = () => go("?s=" + s.id);
       $("subjects").append(b);
-      if (new URLSearchParams(location.search).get("s") === String(s.id)) showQuestions(s);
     }
+    // Show either the subjects list or one subject's questions, based on the address
+    const show = () => {
+      const id = new URLSearchParams(location.search).get("s");
+      const subject = data.find((s) => String(s.id) === id);
+      $("subjects").hidden = !!subject;
+      document.querySelector("main h1").hidden = !!subject;
+      $("questions").replaceChildren();
+      latest = null;
+      if (subject) showQuestions(subject);
+      else say(data.length ? "Choose a subject." : "No subjects yet.");
+      scrollTo(0, 0);
+    };
+    const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
+    document.querySelector('nav a[href="subjects.html"]').onclick = (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      go("");
+    };
+    addEventListener("popstate", show);
+    show();
   }
 })();
 
 let latest;
 async function showQuestions(subject) {
   latest = subject.id;
+  say("Loading questions…");
   const { data, error } = await db.from("questions").select("id,question,answer").eq("subject_id", subject.id).order("id");
   if (latest !== subject.id) return;
   if (error) return say("Couldn't load questions. Choose the subject again.");
