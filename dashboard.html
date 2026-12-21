@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard | Question Bank</title><link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<style>
+.app{display:grid;grid-template-columns:15rem 1fr;min-height:100vh}
+aside{background:#14232d;padding:1.25rem 1rem}
+aside img{width:100%;background:#fff;border-radius:10px;padding:.5rem;margin-bottom:1rem}
+aside a{display:block;color:#d5e3eb;text-decoration:none;padding:.6rem .9rem;border-radius:10px}
+aside a.on,aside a:hover{background:#00719f;color:#fff}
+.app main{width:100%;margin:0 auto;padding:2rem 1.25rem}
+.app h1{font-size:2rem;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem;margin:1.25rem 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.25rem}
+.box b{display:block;font-size:2rem}
+.hero{background:linear-gradient(120deg,#14232d,#00719f);color:#fff;border-radius:18px;padding:1.5rem;margin-top:1.25rem}
+.hero .btn{background:#fff;border-color:#fff;color:#00719f}
+.row{display:block;padding:.8rem 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+progress{width:100%;accent-color:#00adef}
+.week{display:flex;gap:.4rem;flex-wrap:wrap}.week span{padding:.4rem .65rem;border-radius:8px;border:1px solid var(--line)}
+.week .hit{background:#00719f;color:#fff}
+@media(max-width:750px){.app{grid-template-columns:1fr}aside{display:flex;flex-wrap:wrap;align-items:center}aside img{width:8rem;margin:0}}
+</style></head><body>
+<div class="app"><aside><img src="logo.png" alt="لجنة الطب والجراحة">
+<a class="on" href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a href="#profile">Profile</a><a href="login.html" id="auth">Log in</a></aside>
+<main><h1 id="hello">Your progress</h1><p id="msg" role="status">Loading…</p>
+<div class="hero"><h2>Ready for today’s questions?</h2><a class="btn" href="subjects.html">Start practising</a></div>
+<div class="grid"><div class="box"><b id="answered">–</b>Questions answered</div><div class="box"><b id="accuracy">–</b>Accuracy</div>
+<div class="box"><b id="today">–</b>Answers today</div><div class="box"><b id="streak">–</b>Day streak</div></div>
+<div class="box"><h2>My courses</h2><div id="courses"></div></div>
+<div class="grid"><div class="box"><h2>Last 7 days</h2><div class="week" id="week"></div></div>
+<div class="box" id="profile"><h2>Profile</h2><p id="info"></p></div></div></main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
+<script>
+(async () => {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace("login.html");
+  const name = session.user.user_metadata.full_name;
+  if (name) $("hello").textContent = "Welcome, " + name.split(" ")[0];
+  const [{ data: p }, { data: s, error }] = await Promise.all([
+    db.from("profiles").select("full_name,year,phone,email").maybeSingle(),
+    db.rpc("dashboard_stats")]);
+  if (p) $("info").textContent = [p.full_name, p.year && "Year " + p.year, p.phone, p.email].filter(Boolean).join(" | ");
+  if (error) return say("Couldn't load your progress. Refresh to try again.");
+  say("");
+  $("answered").textContent = s.answered;
+  $("accuracy").textContent = s.answered ? Math.round((100 * s.correct) / s.answered) + "%" : "–";
+  $("today").textContent = s.today;
+  // Dates are compared in Jordan time
+  const day = (ago) => new Date(Date.now() - ago * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Amman" });
+  const days = new Set(s.days);
+  let streak = 0;
+  for (let i = days.has(day(0)) ? 0 : 1; days.has(day(i)); i++) streak++;
+  $("streak").textContent = streak;
+  for (let i = 6; i >= 0; i--) {
+    const d = el("span", new Date(day(i)).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" }));
+    if (days.has(day(i))) d.className = "hit";
+    $("week").append(d);
+  }
+  for (const c of s.subjects) {
+    const a = el("a", "");
+    a.className = "row";
+    a.href = "subjects.html?s=" + c.id;
+    a.append(el("div", `${c.name}: ${c.done} of ${c.total} answered`), Object.assign(el("progress", ""), { max: c.total || 1, value: c.done }));
+    $("courses").append(a);
+  }
+})();
+</script></body></html>
