@@ -96,3 +96,20 @@ input,select,textarea{font-size:max(16px,1em)!important}
 .auth input:not([type="checkbox"]),.auth select{height:3.4rem;font-size:1.15rem!important;line-height:1.4}
 .auth input:-webkit-autofill::first-line{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:1.15rem}
 #subjects[hidden]{display:none}
+
+/* Course session screen */
+.course{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:1.5rem;align-items:start;text-align:start}
+.side,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.side{display:grid;gap:.4rem}.side h2{font-size:1.2rem;margin:.5rem 0}
+.tab,.chip{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;cursor:pointer}
+.tab{text-align:start;padding:.55rem .8rem;border-radius:10px}
+.chip{padding:.3rem 1rem;border-radius:999px}
+.tab[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.card{margin-bottom:1rem;padding:1.25rem 1.5rem}.card h3{margin:0 0 .75rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.range{display:flex;gap:1rem;align-items:center}.range input{margin:0;padding:0;accent-color:var(--blue)}
+.range output{font-weight:700;font-size:1.4rem;min-width:3rem;text-align:center}
+.start{width:100%}.btn:disabled{opacity:.5;cursor:default}
+.card progress{display:block;width:100%;accent-color:var(--blue);margin-bottom:1rem}
+.answer{padding:1rem;background:var(--bg);border-radius:10px}.card [hidden]{display:none}
+@media(max-width:700px){.course{grid-template-columns:minmax(0,1fr)}}
