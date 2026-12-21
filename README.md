@@ -9,3 +9,4 @@
 Add questions in the Supabase Table Editor.
 Anyone can create an account. To limit access to your own students, turn off new sign-ups and invite them.
 Supabase's built-in email sender is very limited; set up custom SMTP before real students sign up.
+
