@@ -95,3 +95,4 @@ input,select,textarea{font-size:max(16px,1em)!important}
 /* Same size before and after the browser's autofill */
 .auth input:not([type="checkbox"]),.auth select{height:3.4rem;font-size:1.15rem!important;line-height:1.4}
 .auth input:-webkit-autofill::first-line{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:1.15rem}
+#subjects[hidden]{display:none}
