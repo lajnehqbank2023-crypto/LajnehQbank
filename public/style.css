@@ -54,3 +54,27 @@ nav span a{padding:.55rem 1.1rem}
 .logo{height:52px}
 .theme{font:inherit;font-size:1.25rem;line-height:1;width:2.75rem;height:2.75rem;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 @media(max-width:480px){nav{padding:.5rem .6rem}nav span{font-size:1rem;gap:.15rem}nav span a{padding:.4rem .55rem}.logo{height:34px}.theme{width:2.2rem;height:2.2rem;font-size:1rem}}
+
+/* Phone alignment */
+html,body{overflow-x:hidden}
+@media(max-width:600px){
+  nav{top:8px;margin-top:8px;width:calc(100% - 16px);gap:.4rem;flex-wrap:wrap;justify-content:center;border-radius:20px}
+  nav>a{margin-inline-end:auto}
+  nav span{justify-content:center}
+  main{padding:2rem 1rem;text-align:center}
+  body main.home{padding:0}
+  body main.home .wrap{padding:2rem 1rem}
+  body main.home .intro{grid-template-columns:1fr;gap:1.5rem}
+  body .intro .btn,body .cta .btn{width:100%;margin:0 0 .6rem}
+  body .steps,body .courses,#subjects{grid-template-columns:1fr}
+  body .courses a{justify-content:center;align-items:center;min-height:7rem;text-align:center}
+  body .year h2{border:0;padding:0;text-align:center}
+  #questions details,.auth form{text-align:start}
+  body .app aside{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;text-align:center;align-content:start}
+  body .app aside img{grid-column:1/-1;justify-self:center;width:9rem;margin:0}
+  body .app aside .theme{justify-self:center;grid-column:1/-1}
+  body .app main{padding:1.25rem 1rem}
+  body .app .grid{grid-template-columns:1fr 1fr;gap:.6rem}
+  body .app .grid:last-child{grid-template-columns:1fr}
+  body .week{justify-content:center}
+}
