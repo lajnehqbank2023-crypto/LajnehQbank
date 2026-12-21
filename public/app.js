@@ -31,7 +31,7 @@ const say = (text) => ($("msg").textContent = text);
   if ($("subjects")) {
     if (!session) return location.replace("login.html");
     const { data, error } = await db.from("subjects").select("id,name").order("name");
-    if (error) return say("Couldn't load subjects. Refresh to try again.");
+    if (error) return say("Couldn't load courses. Refresh to try again.");
     for (const s of data) {
       const b = el("button", s.name);
       b.onclick = () => go("?s=" + s.id);
@@ -46,7 +46,7 @@ const say = (text) => ($("msg").textContent = text);
       $("questions").replaceChildren();
       latest = null;
       if (subject) showQuestions(subject);
-      else say(data.length ? "Choose a subject." : "No subjects yet.");
+      else say(data.length ? "Choose a course." : "No courses yet.");
       scrollTo(0, 0);
     };
     const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
@@ -66,8 +66,8 @@ async function showQuestions(subject) {
   say("Loading questions…");
   const { data, error } = await db.from("questions").select("id,question,answer").eq("subject_id", subject.id).order("id");
   if (latest !== subject.id) return;
-  if (error) return say("Couldn't load questions. Choose the subject again.");
-  say(data.length ? "" : "No questions in this subject yet.");
+  if (error) return say("Couldn't load questions. Choose the course again.");
+  say(data.length ? "" : "No questions in this course yet.");
   $("questions").replaceChildren(el("h2", subject.name), ...data.map((q) => {
     const d = el("details", "");
     d.append(el("summary", q.question), el("p", q.answer));
