@@ -30,7 +30,8 @@ handle("in", async ({ phone, password }) => {
   if (error) return say("Couldn't log in. Check your number and password, and that you've confirmed your email.");
   const { error: failed } = await db.auth.setSession(data);
   if (failed) return say(failed.message);
-  location.href = "dashboard.html";
+  const { data: admin } = await db.rpc("is_admin");
+  location.href = admin ? "admin.html" : "dashboard.html";
 });
 
 handle("up", async ({ email, password, full_name, year, phone }) => {
