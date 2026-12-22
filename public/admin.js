@@ -81,7 +81,7 @@ function editor(q) {
     del.onclick = async () => {
       if (!confirm("Delete this question?")) return;
       const { error } = await db.from("questions").delete().eq("id", q.id);
-      if (!fail(error)) loadRows();
+      if (!fail(error)) { say("Deleted."); loadRows(); }
     };
   }
   form.onsubmit = async (e) => {
@@ -156,7 +156,7 @@ $("files").onchange = async (e) => {
 };
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
 $("search").oninput = $("topic").onchange = $("status").onchange = draw;
-$("course").onchange = () => { view("list"); loadRows(); };
+$("course").onchange = () => { $("courseForm").hidden = true; view("list"); loadRows(); };
 let editing = null;
 function courseForm(c) {
   const form = $("courseForm"), same = !form.hidden && editing === (c?.id ?? null);
@@ -241,13 +241,15 @@ const section = (name) => {
 };
 document.querySelectorAll("[data-main]").forEach((b) => (b.onclick = () => section(b.dataset.main)));
 $("delCourse").onclick = async () => {
-  if (!course() || !confirm("Delete this course and all its questions?")) return;
+  const c = courses.find((x) => x.id === course());
+  if (!c || !confirm(`Delete "${c.name}", all its questions and the students' answers to them?`)) return;
   const { error } = await db.from("subjects").delete().eq("id", course());
   if (!fail(error)) loadCourses();
 };
 $("doRename").onclick = async () => {
   const from = $("topic").value, to = $("rename").value.trim();
   if (!from || !to) return say("Choose a subject and type its new name.");
+  if (to !== from && rows.some((q) => q.topic === to) && !confirm(`"${to}" already exists. Merge the two subjects?`)) return;
   const { error } = await db.from("questions").update({ topic: to }).eq("subject_id", course()).eq("topic", from);
   if (!fail(error)) { $("rename").value = ""; say("Renamed."); loadRows(); }
 };
