@@ -21,26 +21,11 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 <main class="home">
 <div class="wrap intro"><div><h1>Study the questions <span>that matter</span></h1>
 <p class="lead">The question bank of the Medicine and Surgery Committee. Practise by subject and check your answers as you go.</p>
-<a class="btn" href="#courses">Browse courses</a></div>
+<a class="btn" href="subjects.html">Start studying</a></div>
 </div>
 <div class="wrap"><div class="steps"><div><b>Choose</b>your subject</div><div><b>Answer</b>at your own pace</div><div><b>Review</b>what you missed</div></div></div>
-<div class="wrap" id="courses"><div class="tools"><input id="search" type="search" placeholder="Search courses" aria-label="Search courses"></div>
-<section class="year"><h2>First year</h2><div class="courses"><a href="subjects.html">Biochemistry</a><a href="subjects.html">Cell Biology</a><a href="subjects.html">Medical Physics</a><a href="subjects.html">Terminology</a></div></section>
-<section class="year"><h2>Second year</h2><div class="courses"><a href="subjects.html">Immunology</a><a href="subjects.html">Pharmacology</a><a href="subjects.html">Microbiology</a><a href="subjects.html">Pathology</a></div></section>
-<p id="none" hidden>No courses match your search.</p></div>
 <div class="cta"><div class="wrap"><h2>Ready to start studying?</h2><a class="btn" href="login.html">Create account</a></div></div>
 <footer>Medicine and Surgery Committee (لجنة الطب والجراحة)</footer>
 </main>
-<script>
-document.getElementById('search').oninput=e=>{
-  const q=e.target.value.trim().toLowerCase(); let any=false;
-  document.querySelectorAll('.year').forEach(y=>{
-    let shown=false;
-    y.querySelectorAll('a').forEach(a=>{a.hidden=!a.textContent.toLowerCase().includes(q); shown=shown||!a.hidden;});
-    y.hidden=!shown; any=any||shown;
-  });
-  document.getElementById('none').hidden=any;
-};
-</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script><script src="app.js"></script></body></html>
