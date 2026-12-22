@@ -1,251 +1,151 @@
-// Light / dark mode: follows the device until the student chooses
-const root = document.documentElement;
-let saved;
-try { saved = localStorage.getItem("theme"); } catch {}
-root.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-const toggle = document.createElement("button");
-toggle.type = "button";
-toggle.className = "theme";
-toggle.setAttribute("aria-label", "Switch light or dark mode");
-const icon = () => (toggle.textContent = root.dataset.theme === "dark" ? "☀️" : "🌙");
-toggle.onclick = () => {
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  try { localStorage.setItem("theme", root.dataset.theme); } catch {}
-  icon();
-};
-icon();
-document.querySelector("nav span, aside")?.append(toggle);
+:root{--bg:#f4f9fc;--card:#fff;--ink:#2c3a43;--muted:#5d6d77;--blue:#00719f;--sky:#00adef;--line:#d8e6ee;--on:#fff;color-scheme:light}
+:root[data-theme="dark"]{--bg:#10181e;--card:#19242c;--ink:#e9f1f5;--muted:#a3b4be;--blue:#33c0f3;--line:#2e3f4a;--on:#08161e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif}
+nav{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:.7rem 5vw;background:var(--card);border-bottom:1px solid var(--line)}
+a{color:var(--blue)}nav span a{margin-left:1.5rem;text-decoration:none;font-weight:500}
+.logo{display:block;height:48px;background:#fff;border-radius:8px;padding:3px}
+main{max-width:68rem;margin:auto;padding:3.5rem 1.25rem}
+h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15;margin:0 0 1rem}
+.lead{color:var(--muted);font-size:1.15rem;max-width:30rem}
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:3rem;align-items:center;min-height:65vh}
+.demo,.narrow{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--sky);border-radius:20px;padding:1.75rem;box-shadow:0 20px 50px #00719f1f}
+.demo img{display:block;width:100%;background:#fff;border-radius:10px;padding:.75rem}
+.narrow{max-width:26rem;margin:3rem auto}.narrow h1{font-size:2rem}
+input{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.btn{display:inline-block;margin:0 .4rem .5rem 0;padding:.7rem 1.4rem;font:500 1rem inherit;font-family:inherit;border:2px solid var(--blue);border-radius:999px;background:var(--blue);color:var(--on);text-decoration:none;cursor:pointer}
+.alt{background:transparent;color:var(--blue)}
+#subjects{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1rem}
+#subjects button{font:700 1.2rem inherit;font-family:inherit;text-align:start;padding:2rem 1.25rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-inline-start:6px solid var(--sky);border-radius:14px;cursor:pointer}
+#subjects button:hover,#subjects button:focus-visible{border-color:var(--sky)}
+details{margin-top:.75rem;padding:1rem 1.25rem;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#questions details{background:var(--card)}
+summary{cursor:pointer;font-weight:500}details[open] summary{color:var(--blue)}
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const $ = (id) => document.getElementById(id);
-const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
-const say = (text) => ($("msg").textContent = text);
+/* Header and type */
+body{font-size:18px;line-height:1.7}
+h1{font-size:clamp(2.4rem,7vw,4.5rem);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+h2{font-size:clamp(1.6rem,3.5vw,2.25rem);line-height:1.25}
+.lead{font-size:clamp(1.1rem,2vw,1.35rem)}
+nav{top:12px;max-width:70rem;width:calc(100% - 24px);margin:12px auto 0;padding:.6rem .8rem .6rem 1rem;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);box-shadow:0 10px 30px #00719f1f}
+nav span{display:flex;align-items:center;gap:.4rem;font-size:1rem;white-space:nowrap}
+nav span a{margin:0;padding:.45rem .9rem;border-radius:999px}
+nav span a:hover{background:var(--bg)}
+nav span a[aria-current],nav span a[aria-current]:hover{background:var(--blue);color:var(--on)}
+.logo{height:42px}
+.btn{font-size:1.05rem;padding:.8rem 1.8rem}
+@media(max-width:420px){.logo{height:34px}nav span a{padding:.4rem .6rem}}
 
-(async () => {
-  const { data: { session } } = await db.auth.getSession();
-  if (session) {
-    document.querySelector("nav a")?.setAttribute("href", "dashboard.html");
-    const space = Object.assign(document.createElement("a"), { href: "dashboard.html", textContent: "Student Space" });
-    if (/dashboard|profile/.test(location.pathname)) space.setAttribute("aria-current", "page");
-    $("auth").before(space, " ");
-    $("auth").textContent = "Log out";
-    db.rpc("is_admin").then(({ data }) => {
-      if (!data) return;
-      space.remove();
-      document.querySelector("nav a").href = "admin.html";
-      const link = Object.assign(document.createElement("a"), { href: "admin.html", textContent: "Admin" });
-      if (location.pathname.includes("admin")) link.setAttribute("aria-current", "page");
-      $("auth").before(link, " ");
-    });
-    $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
-  }
-  if ($("subjects")) {
-    if (!session) return location.replace("login.html");
-    const { data, error } = await db.from("subjects").select("*").order("name");
-    if (error) return say("Couldn't load courses. Refresh to try again.");
-    const cards = new Map();
-    for (const s of data) {
-      const b = el("button", "");
-      b.onclick = () => go("?s=" + s.id);
-      const ring = Object.assign(el("span", ""), { className: "ring" });
-      ring.append(el("b", "0%"));
-      const info = el("small", "");
-      const cover = Object.assign(el("span", ""), { className: "cover" });
-      if (s.image) cover.style.backgroundImage = `url("${encodeURI(s.image)}")`;
-      const body = Object.assign(el("span", ""), { className: "body" });
-      const action = el("span", "Go to course");
-      action.append(el("i", "➜"));
-      action.className = "go";
-      body.append(el("strong", s.name), info, action);
-      b.append(cover, ring, body);
-      cards.set(s.id, { ring, info });
-      $("subjects").append(b);
-    }
-    // Share of each course's questions that this student has answered
-    const progress = async () => {
-      const { data: stats } = await db.rpc("dashboard_stats");
-      for (const { id, total, done } of stats?.subjects ?? []) {
-        const card = cards.get(id);
-        if (!card) continue;
-        const percent = total ? Math.floor((100 * done) / total) : 0;
-        card.ring.style.setProperty("--p", percent);
-        card.ring.firstChild.textContent = percent + "%";
-        card.info.textContent = done + " of " + total + " solved";
-      }
-    };
-    // Show either the subjects list or one subject's questions, based on the address
-    const show = () => {
-      const id = new URLSearchParams(location.search).get("s");
-      const subject = data.find((s) => String(s.id) === id);
-      $("subjects").hidden = !!subject;
-      document.querySelector("main h1").hidden = !!subject;
-      $("questions").replaceChildren();
-      latest = null;
-      if (subject) showQuestions(subject);
-      else {
-        say(data.length ? "Choose a course." : "No courses yet.");
-        progress();
-      }
-      scrollTo(0, 0);
-    };
-    const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
-    window.showCourses = () => go("");
-    addEventListener("popstate", show);
-    show();
-  }
-})();
+/* Login */
+.auth{text-align:center;margin:2rem auto;width:calc(100% - 24px)}
+.auth>img{width:11rem;max-width:100%;background:#fff;border-radius:12px;padding:.5rem}
+.auth h1{font-size:2rem;margin:.75rem 0 0}
+.auth form{text-align:start}.auth .btn{width:100%;margin:0 0 .6rem}
+.check{display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;font-size:1rem}
+.check input{width:auto;margin:0}
 
-let latest;
-async function showQuestions(subject) {
-  latest = subject.id;
-  say("Loading questions…");
-  const [qs, at] = await Promise.all([
-    db.from("questions").select("*").eq("subject_id", subject.id).order("id"),
-    db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false }),
-  ]);
-  if (latest !== subject.id) return;
-  if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
-  const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
-  let topic = "";
-  const plain = (t) => Object.assign(el("p", t.replaceAll("**", "")), { className: "answer" });
-  const picture = (q) => (q.image ? [Object.assign(el("img", ""), { src: q.image, alt: "Question picture", className: "pic" })] : []);
-  if (!all.length) return say("No questions in this course yet.");
-  say("");
+.auth select{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.auth [hidden]{display:none}
 
-  // Each question's newest result: true, false, or undefined when unsolved
-  const last = new Map();
-  for (const a of at.data) if (!last.has(a.question_id)) last.set(a.question_id, a.correct);
-  const filters = {
-    "All questions": () => true,
-    Correct: (q) => last.get(q.id) === true,
-    Incorrect: (q) => last.get(q.id) === false,
-    Unsolved: (q) => !last.has(q.id),
-  };
-  let filter = "All questions";
-  let count = Math.min(20, all.length);
+/* Bigger header and theme button */
+nav{padding:.8rem 1rem .8rem 1.25rem}
+nav span{font-size:1.2rem;font-weight:700}
+nav span a{padding:.55rem 1.1rem}
+.logo{height:52px}
+.theme{font:inherit;font-size:1.25rem;line-height:1;width:2.75rem;height:2.75rem;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+@media(max-width:480px){nav{padding:.5rem .6rem}nav span{font-size:1rem;gap:.15rem}nav span a{padding:.4rem .55rem}.logo{height:34px}.theme{width:2.2rem;height:2.2rem;font-size:1rem}}
 
-  const make = (tag, cls, ...kids) => {
-    const n = Object.assign(document.createElement(tag), { className: cls });
-    n.append(...kids);
-    return n;
-  };
-  const button = (cls, text, onclick) => Object.assign(make("button", cls, text), { type: "button", onclick });
-  const content = make("div", "content");
-  const tabs = [["Sessions", setup], ["Read mode", read]].map(([name, open]) => {
-    const t = button("tab", name, () => { select(t); open(); });
-    t.open = open;
-    return t;
-  });
-  const select = (tab) => tabs.forEach((t) => t.setAttribute("aria-pressed", t === tab));
-  const side = make("aside", "side",
-    button("tab", "‹ All courses", () => window.showCourses()),
-    el("h2", subject.name), ...tabs);
-  $("questions").replaceChildren(make("div", "course", side, content));
-  select(tabs[0]);
-  setup();
-
-  async function save(q, correct) {
-    const { error } = await db.from("attempts").insert({ question_id: q.id, correct });
-    if (!error) last.set(q.id, correct);
-    say(error ? "Couldn't save your answer. Try again." : "Saved to your progress.");
-    return !error;
-  }
-
-  function setup() {
-    say("");
-    const pool = () => all.filter((q) => filters[filter](q) && (!topic || q.topic === topic));
-    const pick = document.createElement("select");
-    pick.setAttribute("aria-label", "Subject");
-    pick.append(new Option("All subjects", ""), ...[...new Set(all.map((q) => q.topic).filter(Boolean))].sort().map((t) => new Option(t)));
-    pick.value = topic;
-    pick.onchange = () => { topic = pick.value; update(); };
-    const slider = Object.assign(document.createElement("input"), { type: "range", min: 1 });
-    slider.setAttribute("aria-label", "Number of questions");
-    const number = el("output", "");
-    const available = el("small", "");
-    const summary = el("p", "");
-    const start = button("btn start", "", () => play(pool().slice().sort(() => Math.random() - 0.5).slice(0, count)));
-    const update = () => {
-      const size = pool().length;
-      const n = Math.min(count, size);
-      slider.max = Math.max(size, 1);
-      slider.value = n;
-      slider.disabled = start.disabled = !size;
-      number.textContent = n;
-      available.textContent = size + " available";
-      summary.textContent = filter + " · " + n + (n === 1 ? " question" : " questions");
-      start.textContent = size ? "Start session" : "No questions match";
-    };
-    slider.oninput = () => { count = Number(slider.value); update(); };
-    const chips = Object.keys(filters).map((name) => {
-      const c = button("chip", name, () => {
-        filter = name;
-        chips.forEach((x) => x.setAttribute("aria-pressed", x === c));
-        update();
-      });
-      c.setAttribute("aria-pressed", name === filter);
-      return c;
-    });
-    content.replaceChildren(
-      make("div", "card", el("h3", "Subject"), pick),
-      make("div", "card", el("h3", "Filter by progress"), make("div", "chips", ...chips)),
-      make("div", "card", el("h3", "Number of questions"), available, make("div", "range", slider, number)),
-      make("div", "card", el("h3", "Session summary"), summary, start));
-    update();
-  }
-
-  function play(list) {
-    let i = 0, score = 0;
-    const step = () => {
-      say("");
-      if (i === list.length) {
-        content.replaceChildren(make("div", "card", el("h3", "Session finished"),
-          el("p", "You got " + score + " of " + list.length + " right."), button("btn", "New session", setup)));
-        return;
-      }
-      const q = list[i];
-      const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
-      const answer = el("p", q.answer);
-      answer.className = "answer";
-      const marks = make("div", "");
-      answer.hidden = marks.hidden = true;
-      for (const [label, correct] of [["I got it right", true], ["I got it wrong", false]]) {
-        marks.append(button("btn alt", label, async () => {
-          marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
-          if (await save(q, correct)) {
-            if (!content.contains(marks)) return;
-            score += correct;
-            i++;
-            step();
-          } else marks.querySelectorAll("button").forEach((b) => (b.disabled = false));
-        }));
-      }
-      const reveal = button("btn", "Show answer", () => { answer.hidden = marks.hidden = false; reveal.hidden = true; });
-      let body = [reveal, answer, marks];
-      if (q.choices?.length) {
-        const next = button("btn", "Next", () => { i++; step(); });
-        next.hidden = true;
-        const after = plain(q.explanation || "Correct answer: " + q.answer);
-        after.hidden = true;
-        const options = q.choices.map((c) => button("tab", c, async () => {
-          options.forEach((o) => (o.disabled = true));
-          if (!(await save(q, c === q.answer))) return options.forEach((o) => (o.disabled = false));
-          score += c === q.answer;
-          options[q.choices.indexOf(q.answer)]?.classList.add("right");
-          if (c !== q.answer) options[q.choices.indexOf(c)].classList.add("wrong");
-          after.hidden = next.hidden = false;
-        }));
-        body = [make("div", "options", ...options), after, next];
-      }
-      content.replaceChildren(make("div", "card",
-        el("small", "Question " + (i + 1) + " of " + list.length), bar, el("h3", q.question), ...picture(q), ...body,
-        button("chip", "End session", setup)));
-    };
-    step();
-  }
-
-  function read() {
-    say("");
-    content.replaceChildren(...all.map((q) => make("details", "", el("summary", q.question), ...picture(q), ...(q.choices ?? []).map((c) => el("div", "• " + c)), el("p", "Answer: " + q.answer), ...(q.explanation ? [plain(q.explanation)] : []))));
-  }
+/* Phone alignment */
+html,body{overflow-x:hidden}
+@media(max-width:600px){
+  nav{top:8px;margin-top:8px;width:calc(100% - 16px);gap:.4rem;flex-wrap:wrap;justify-content:center;border-radius:20px}
+  nav>a{margin-inline-end:auto}
+  nav span{justify-content:center}
+  main{padding:2rem 1rem;text-align:center}
+  body main.home{padding:0}
+  body main.home .wrap{padding:2rem 1rem}
+  body main.home .intro{grid-template-columns:1fr;gap:1.5rem}
+  body .intro .btn,body .cta .btn{width:100%;margin:0 0 .6rem}
+  body .steps,body .courses,#subjects{grid-template-columns:1fr}
+  body .courses a{justify-content:center;align-items:center;min-height:7rem;text-align:center}
+  body .year h2{border:0;padding:0;text-align:center}
+  #questions details,.auth form{text-align:start}
+  body .app aside{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;text-align:center;align-content:start}
+  body .app aside img{grid-column:1/-1;justify-self:center;width:9rem;margin:0}
+  body .app aside .theme{justify-self:center;grid-column:1/-1}
+  body .app main{padding:1.25rem 1rem}
+  body .app .grid{grid-template-columns:1fr 1fr;gap:.6rem}
+  body .app .grid:last-child{grid-template-columns:1fr}
+  body .week{justify-content:center}
 }
+
+/* Stop phones resizing text on the login page */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:max(16px,1em)!important}
+.btn,.auth button{touch-action:manipulation}
+@media(max-width:600px){
+  body .auth{font-size:1.15rem}
+  body .auth h1{font-size:2.2rem}
+  body .auth input:not([type="checkbox"]),body .auth select{font-size:1.15rem!important;min-height:3.25rem}
+  body .auth .btn{font-size:1.15rem;min-height:3.25rem}
+  body .auth .check{font-size:1.05rem}
+  body .auth .check input{width:1.25rem;height:1.25rem}
+}
+
+/* Same size before and after the browser's autofill */
+.auth input:not([type="checkbox"]),.auth select{height:3.4rem;font-size:1.15rem!important;line-height:1.4}
+.auth input:-webkit-autofill::first-line{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:1.15rem}
+#subjects[hidden]{display:none}
+
+/* Course session screen */
+.course{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:1.5rem;align-items:start;text-align:start}
+.side,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.side{display:grid;gap:.4rem}.side h2{font-size:1.2rem;margin:.5rem 0}
+.tab,.chip{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;cursor:pointer}
+.tab{text-align:start;padding:.55rem .8rem;border-radius:10px}
+.chip{padding:.3rem 1rem;border-radius:999px}
+.tab[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.card{margin-bottom:1rem;padding:1.25rem 1.5rem}.card h3{margin:0 0 .75rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.range{display:flex;gap:1rem;align-items:center}.range input{margin:0;padding:0;accent-color:var(--blue)}
+.range output{font-weight:700;font-size:1.4rem;min-width:3rem;text-align:center}
+.start{width:100%}.btn:disabled{opacity:.5;cursor:default}
+.card progress{display:block;width:100%;accent-color:var(--blue);margin-bottom:1rem}
+.answer{padding:1rem;background:var(--bg);border-radius:10px}.card [hidden]{display:none}
+@media(max-width:700px){.course{grid-template-columns:minmax(0,1fr)}}
+.card h3,.answer,details summary{white-space:pre-line}.card select{width:100%;font:inherit;padding:.5rem}
+.options{display:grid;gap:.5rem}.options .right{border:2px solid #1a8f4c}.options .wrong{border:2px solid #c73535}
+.pic{max-width:100%;border-radius:10px}
+
+/* Phone header: logo on its own row, equal-width links under it */
+@media(max-width:640px){
+  body nav{display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:.6rem;border-radius:20px}
+  body nav>a{margin:0}
+  body nav span{display:flex;width:100%;gap:.3rem;font-size:.95rem}
+  body nav span a{flex:1 1 auto;margin:0;padding:.45rem .3rem;text-align:center}
+  body nav span .theme{flex:none}
+}
+@media(max-width:750px){body .app{align-content:start;min-height:0}}
+#info:empty{display:none}
+#subjects img{display:block;width:100%;height:8rem;object-fit:cover;border-radius:8px;margin-bottom:.75rem}
+
+/* Courses page: picture cards with a floating progress ring */
+#subjects{grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:1.25rem}
+#subjects button{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0;text-align:start;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 32px #00719f1f;transition:transform .2s,box-shadow .2s}
+#subjects button:hover{transform:translateY(-5px);box-shadow:0 22px 45px #00719f3d}
+.cover{display:block;width:100%;height:10rem;background:linear-gradient(160deg,#00adef,#1d2f3b 80%);background-size:cover;background-position:center}
+#subjects .body{display:grid;gap:.25rem;padding:1.6rem 1.1rem 1.1rem}
+#subjects strong{font-size:1.15rem;line-height:1.3}#subjects small{font-size:.85rem;font-weight:400;opacity:.75}
+.ring{position:absolute;top:7.75rem;inset-inline-end:1rem;display:grid;place-items:center;width:4.5rem;height:4.5rem;border-radius:50%;background:conic-gradient(var(--sky) calc(var(--p,0)*1%),var(--line) 0);box-shadow:0 0 0 5px var(--card),0 8px 20px #0004}
+.ring b{display:grid;place-items:center;width:3.6rem;height:3.6rem;border-radius:50%;background:var(--card);font-size:1rem}
+@media(max-width:640px){#subjects{grid-template-columns:minmax(0,1fr)}}
+/* Animated course button */
+#subjects .go{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:.6rem;margin-top:.9rem;padding:.85rem;border-radius:999px;background:linear-gradient(90deg,#00719f,#00adef,#00719f);background-size:200% 100%;color:#fff;font-weight:700;font-size:1rem;box-shadow:0 8px 20px #00adef66;animation:flow 3s linear infinite,pulse 2s ease-in-out infinite}
+#subjects .go::after{content:"";position:absolute;inset-block:0;width:35%;left:-45%;background:linear-gradient(100deg,transparent,#ffffff80,transparent);animation:shine 2.4s ease-in-out infinite}
+#subjects .go i{font-style:normal;animation:nudge 1s ease-in-out infinite}
+#subjects button:active .go{transform:scale(.95)}
+@keyframes flow{to{background-position:-200% 0}}
+@keyframes pulse{50%{box-shadow:0 8px 28px #00adefcc}}
+@keyframes shine{60%,100%{left:120%}}
+@keyframes nudge{50%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){#subjects .go,#subjects .go::after,#subjects .go i{animation:none}}
