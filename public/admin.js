@@ -1,0 +1,186 @@
+let courses = [], rows = [];
+const course = () => Number($("course").value);
+const fail = (error) => { if (error) say("Not saved: " + error.message); return !!error; };
+const hiddenFromStudents = (q) => q.review !== null || (q.image !== null && !q.image.startsWith("https://"));
+const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), q.image]);
+const view = (name) => {
+  for (const b of document.querySelectorAll("[data-view]")) {
+    b.className = b.dataset.view === name ? "btn" : "btn alt";
+    $(b.dataset.view).hidden = b.dataset.view !== name;
+  }
+};
+
+async function loadCourses(select) {
+  const { data, error } = await db.from("subjects").select("id,name").order("name");
+  if (error) return say("Couldn't load courses.");
+  const keep = select ?? course();
+  courses = data;
+  $("course").replaceChildren(...data.map((c) => new Option(c.name, c.id)));
+  if (data.some((c) => c.id === keep)) $("course").value = keep;
+  await loadRows();
+}
+
+async function fetchAll(id) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("questions").select("*").eq("subject_id", id).order("id").range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) return all;
+  }
+}
+
+async function loadRows() {
+  const id = course();
+  try { const data = id ? await fetchAll(id) : []; if (id !== course()) return; rows = data; }
+  catch { return say("Couldn't load questions."); }
+  const topics = [...new Set(rows.map((q) => q.topic).filter(Boolean))].sort();
+  const keep = $("topic").value;
+  $("topic").replaceChildren(new Option("All subjects", ""), ...topics.map((t) => new Option(t)));
+  if (topics.includes(keep)) $("topic").value = keep;
+  $("topics").replaceChildren(...topics.map((t) => new Option(t)));
+  draw();
+}
+
+function draw() {
+  const text = $("search").value.toLowerCase(), topic = $("topic").value;
+  const found = rows.filter((q) => (!topic || q.topic === topic) && (!$("status").value || hiddenFromStudents(q)) && q.question.toLowerCase().includes(text));
+  $("count").textContent = found.length + " questions" + (found.length > 100 ? " (showing 100, search to narrow)" : "");
+  $("rows").replaceChildren(...found.slice(0, 100).map((q) => {
+    const box = el("details", ""); box.className = "box";
+    box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + q.question));
+    box.ontoggle = () => { if (box.open && box.children.length === 1) box.append(editor(q)); };
+    return box;
+  }));
+}
+
+// One form for both adding and editing
+function editor(q) {
+  const form = document.createElement("form");
+  const field = (label, tag, value) => {
+    const input = document.createElement(tag);
+    input.value = value;
+    const wrap = el("label", label); wrap.append(input); form.append(wrap);
+    return input;
+  };
+  const topic = field("Subject (pick one or type a new one)", "input", q?.topic ?? $("topic").value);
+  topic.setAttribute("list", "topics"); topic.required = true;
+  const stem = field("Question", "textarea", q?.question ?? ""); stem.required = true;
+  const choices = field("Choices, one per line. Put * before the correct one", "textarea",
+    (q?.choices ?? []).map((c) => (c === q.answer ? "*" : "") + c).join("\n"));
+  choices.rows = 5;
+  const written = field("Written answer (only when there are no choices)", "textarea", q && !q.choices.length ? q.answer : "");
+  const explanation = field("Explanation", "textarea", q?.explanation ?? "");
+  const years = field("Years, e.g. 2023, 2024", "input", (q?.years ?? []).join(", "));
+  const image = field("Picture link", "input", q?.image ?? "");
+  const file = field("Or upload a picture", "input", ""); file.type = "file"; file.accept = "image/*";
+  const review = field("Review note (clear it to publish)", "input", q?.review ?? "");
+  const save = el("button", "Save"); save.className = "btn"; form.append(save);
+  if (q) {
+    const del = el("button", "Delete"); del.type = "button"; del.className = "btn alt"; form.append(" ", del);
+    del.onclick = async () => {
+      if (!confirm("Delete this question?")) return;
+      const { error } = await db.from("questions").delete().eq("id", q.id);
+      if (!fail(error)) loadRows();
+    };
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!course()) return say("Add a course first.");
+    const lines = choices.value.split("\n").map((l) => l.trim()).filter(Boolean);
+    const marked = lines.filter((l) => l.startsWith("*"));
+    const list = lines.map((l) => l.replace(/^\*\s*/, ""));
+    const answer = list.length ? (marked[0]?.replace(/^\*\s*/, "") ?? "") : written.value.trim();
+    const note = review.value.trim() || null;
+    if (marked.length > 1 || list.length === 1 && !answer) return say("Mark exactly one correct choice with *.");
+    if (!answer && !note) return say("Add the correct answer, or write a review note to keep it hidden.");
+    save.disabled = true;
+    let link = image.value.trim() || null;
+    if (file.files[0]) {
+      const path = crypto.randomUUID() + "." + file.files[0].name.split(".").pop();
+      const { error } = await db.storage.from("images").upload(path, file.files[0]);
+      if (fail(error)) return (save.disabled = false);
+      link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
+    }
+    const row = { subject_id: q?.subject_id ?? course(), topic: topic.value.trim(), question: stem.value.trim(), choices: list, answer,
+      explanation: explanation.value.trim(), years: (years.value.match(/\d{4}/g) ?? []).map(Number), image: link, review: note };
+    const { error } = q ? await db.from("questions").update(row).eq("id", q.id) : await db.from("questions").insert(row);
+    save.disabled = false;
+    if (fail(error)) return;
+    say("Saved.");
+    await loadRows();
+    if (!q) newForm(row.topic);
+  };
+  return form;
+}
+function newForm(topic) {
+  const box = el("div", ""); box.className = "box";
+  box.append(editor());
+  if (topic) box.querySelector("input").value = topic;
+  $("add").replaceChildren(box);
+}
+
+async function importFile(file) {
+  const data = JSON.parse(await file.text());
+  if (data.format !== "lajneh-questions/v1" || !data.course?.name || !Array.isArray(data.questions)) throw new Error("not a lajneh-questions/v1 file");
+  const list = data.questions.map((q, i) => {
+    const bad = !q.stem || !Array.isArray(q.choices) || (q.answer && !q.choices.includes(q.answer)) || (!q.answer && !q.review);
+    if (bad) throw new Error("question " + (i + 1) + " is incomplete or its answer matches no choice");
+    return { section: data.section ?? "theory", topic: q.topic ?? "", question: q.stem, choices: q.choices, answer: q.answer ?? "",
+      explanation: q.explanation ?? "", years: q.years ?? [], repeated: q.repeated ?? null, ref: q.ref ?? null,
+      generated: q.generated ?? null, image: q.image ?? null, review: q.review ?? null };
+  });
+  let target = courses.find((c) => c.name.toLowerCase() === data.course.name.toLowerCase());
+  if (!target) {
+    const res = await db.from("subjects").insert({ name: data.course.name, level: data.course.level }).select("id,name").single();
+    if (res.error) throw res.error;
+    courses.push((target = res.data));
+  }
+  const have = new Set((await fetchAll(target.id)).map(key));
+  const fresh = list.filter((q) => !have.has(key(q))).map((q) => ({ ...q, subject_id: target.id }));
+  if (fresh.length) { const { error } = await db.from("questions").insert(fresh); if (error) throw error; }
+  return { id: target.id, text: `${file.name}: ${fresh.length} added, ${list.length - fresh.length} skipped, ${fresh.filter(hiddenFromStudents).length} hidden` };
+}
+
+$("files").onchange = async (e) => {
+  const report = [];
+  let last;
+  e.target.disabled = true; say("Importing…");
+  for (const file of e.target.files) {
+    try { const r = await importFile(file); last = r.id; report.push(r.text); }
+    catch (error) { report.push(file.name + " not imported: " + error.message); }
+  }
+  e.target.value = ""; e.target.disabled = false;
+  await loadCourses(last);
+  say(report.join(" · "));
+};
+document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
+$("search").oninput = $("topic").onchange = $("status").onchange = draw;
+$("course").onchange = () => { view("list"); loadRows(); };
+$("newCourse").onclick = () => ($("courseForm").hidden = !$("courseForm").hidden);
+$("courseForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = new FormData(e.target).get("name").trim();
+  const { data, error } = await db.from("subjects").insert({ name }).select("id").single();
+  if (fail(error)) return;
+  e.target.reset(); e.target.hidden = true; say("Course added."); loadCourses(data.id);
+};
+$("delCourse").onclick = async () => {
+  if (!course() || !confirm("Delete this course and all its questions?")) return;
+  const { error } = await db.from("subjects").delete().eq("id", course());
+  if (!fail(error)) loadCourses();
+};
+$("doRename").onclick = async () => {
+  const from = $("topic").value, to = $("rename").value.trim();
+  if (!from || !to) return say("Choose a subject and type its new name.");
+  const { error } = await db.from("questions").update({ topic: to }).eq("subject_id", course()).eq("topic", from);
+  if (!fail(error)) { $("rename").value = ""; say("Renamed."); loadRows(); }
+};
+
+(async () => {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace("login.html");
+  const { data, error } = await db.rpc("is_admin");
+  if (error || !data) return say("This account doesn't have admin access.");
+  say(""); $("panel").hidden = false; loadCourses();
+})();
