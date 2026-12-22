@@ -11,7 +11,7 @@ const view = (name) => {
 };
 
 async function loadCourses(select) {
-  const { data, error } = await db.from("subjects").select("id,name").order("name");
+  const { data, error } = await db.from("subjects").select("*").order("name");
   if (error) return say("Couldn't load courses.");
   const keep = select ?? course();
   courses = data;
@@ -157,14 +157,56 @@ $("files").onchange = async (e) => {
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
 $("search").oninput = $("topic").onchange = $("status").onchange = draw;
 $("course").onchange = () => { view("list"); loadRows(); };
-$("newCourse").onclick = () => ($("courseForm").hidden = !$("courseForm").hidden);
+let editing = null;
+function courseForm(c) {
+  const form = $("courseForm"), same = !form.hidden && editing === (c?.id ?? null);
+  editing = c?.id ?? null;
+  form.reset();
+  form.elements.name.value = c?.name ?? "";
+  form.elements.level.value = c?.level ?? "";
+  form.hidden = same;
+}
+$("newCourse").onclick = () => courseForm();
+$("editCourse").onclick = () => { const c = courses.find((x) => x.id === course()); if (c) courseForm(c); };
 $("courseForm").onsubmit = async (e) => {
   e.preventDefault();
-  const name = new FormData(e.target).get("name").trim();
-  const { data, error } = await db.from("subjects").insert({ name }).select("id").single();
+  const form = e.target, button = form.querySelector("button");
+  const row = { name: form.elements.name.value.trim(), level: form.elements.level.value || null };
+  const file = form.elements.picture.files[0];
+  button.disabled = true;
+  if (file) {
+    const path = crypto.randomUUID() + "." + file.name.split(".").pop();
+    const { error } = await db.storage.from("images").upload(path, file);
+    if (fail(error)) return (button.disabled = false);
+    row.image = db.storage.from("images").getPublicUrl(path).data.publicUrl;
+  }
+  const query = editing ? db.from("subjects").update(row).eq("id", editing) : db.from("subjects").insert(row);
+  const { data, error } = await query.select("id").single();
+  button.disabled = false;
   if (fail(error)) return;
-  e.target.reset(); e.target.hidden = true; say("Course added."); loadCourses(data.id);
+  form.hidden = true; say("Course saved."); loadCourses(data.id);
 };
+let students = [];
+function drawStudents() {
+  const text = $("who").value.toLowerCase();
+  const found = students.filter((p) => [p.full_name, p.phone, p.email].join(" ").toLowerCase().includes(text));
+  const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Asia/Amman" }) : "never");
+  $("total").textContent = found.length + " students";
+  $("people").replaceChildren(...found.map((p) => {
+    const box = el("details", ""); box.className = "box";
+    box.append(el("summary", (p.full_name || p.email || "No name") + (p.year ? " · Year " + p.year : "")),
+      el("div", "Phone: " + (p.phone ?? "-")), el("div", "Email: " + (p.email ?? "-")),
+      el("div", "Joined: " + date(p.joined)), el("div", "Last answer: " + date(p.last_active)),
+      el("div", "Answers: " + p.answered + " (" + p.correct + " correct)"));
+    return box;
+  }));
+}
+$("who").oninput = drawStudents;
+document.querySelector('[data-view="students"]').addEventListener("click", async () => {
+  const { data, error } = await db.rpc("admin_students");
+  if (error) return say("Couldn't load students: " + error.message);
+  students = data; drawStudents();
+});
 $("delCourse").onclick = async () => {
   if (!course() || !confirm("Delete this course and all its questions?")) return;
   const { error } = await db.from("subjects").delete().eq("id", course());
