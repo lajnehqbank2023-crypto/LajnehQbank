@@ -26,7 +26,7 @@ const say = (text) => ($("msg").textContent = text);
   if (session) {
     document.querySelector("nav a")?.setAttribute("href", "dashboard.html");
     const space = Object.assign(document.createElement("a"), { href: "dashboard.html", textContent: "Student Space" });
-    if (location.pathname.includes("dashboard")) space.setAttribute("aria-current", "page");
+    if (/dashboard|profile/.test(location.pathname)) space.setAttribute("aria-current", "page");
     $("auth").before(space, " ");
     $("auth").textContent = "Log out";
     $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
@@ -64,12 +64,15 @@ async function showQuestions(subject) {
   latest = subject.id;
   say("Loading questions…");
   const [qs, at] = await Promise.all([
-    db.from("questions").select("id,question,answer").eq("subject_id", subject.id).order("id"),
+    db.from("questions").select("*").eq("subject_id", subject.id).order("id"),
     db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false }),
   ]);
   if (latest !== subject.id) return;
   if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
-  const all = qs.data;
+  const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
+  let topic = "";
+  const plain = (t) => Object.assign(el("p", t.replaceAll("**", "")), { className: "answer" });
+  const picture = (q) => (q.image ? [Object.assign(el("img", ""), { src: q.image, alt: "Question picture", className: "pic" })] : []);
   if (!all.length) return say("No questions in this course yet.");
   say("");
 
@@ -114,7 +117,12 @@ async function showQuestions(subject) {
 
   function setup() {
     say("");
-    const pool = () => all.filter(filters[filter]);
+    const pool = () => all.filter((q) => filters[filter](q) && (!topic || q.topic === topic));
+    const pick = document.createElement("select");
+    pick.setAttribute("aria-label", "Subject");
+    pick.append(new Option("All subjects", ""), ...[...new Set(all.map((q) => q.topic).filter(Boolean))].sort().map((t) => new Option(t)));
+    pick.value = topic;
+    pick.onchange = () => { topic = pick.value; update(); };
     const slider = Object.assign(document.createElement("input"), { type: "range", min: 1 });
     slider.setAttribute("aria-label", "Number of questions");
     const number = el("output", "");
@@ -143,6 +151,7 @@ async function showQuestions(subject) {
       return c;
     });
     content.replaceChildren(
+      make("div", "card", el("h3", "Subject"), pick),
       make("div", "card", el("h3", "Filter by progress"), make("div", "chips", ...chips)),
       make("div", "card", el("h3", "Number of questions"), available, make("div", "range", slider, number)),
       make("div", "card", el("h3", "Session summary"), summary, start));
@@ -176,8 +185,24 @@ async function showQuestions(subject) {
         }));
       }
       const reveal = button("btn", "Show answer", () => { answer.hidden = marks.hidden = false; reveal.hidden = true; });
+      let body = [reveal, answer, marks];
+      if (q.choices?.length) {
+        const next = button("btn", "Next", () => { i++; step(); });
+        next.hidden = true;
+        const after = plain(q.explanation || "Correct answer: " + q.answer);
+        after.hidden = true;
+        const options = q.choices.map((c) => button("tab", c, async () => {
+          options.forEach((o) => (o.disabled = true));
+          if (!(await save(q, c === q.answer))) return options.forEach((o) => (o.disabled = false));
+          score += c === q.answer;
+          options[q.choices.indexOf(q.answer)]?.classList.add("right");
+          if (c !== q.answer) options[q.choices.indexOf(c)].classList.add("wrong");
+          after.hidden = next.hidden = false;
+        }));
+        body = [make("div", "options", ...options), after, next];
+      }
       content.replaceChildren(make("div", "card",
-        el("small", "Question " + (i + 1) + " of " + list.length), bar, el("h3", q.question), reveal, answer, marks,
+        el("small", "Question " + (i + 1) + " of " + list.length), bar, el("h3", q.question), ...picture(q), ...body,
         button("chip", "End session", setup)));
     };
     step();
@@ -185,6 +210,6 @@ async function showQuestions(subject) {
 
   function read() {
     say("");
-    content.replaceChildren(...all.map((q) => make("details", "", el("summary", q.question), el("p", q.answer))));
+    content.replaceChildren(...all.map((q) => make("details", "", el("summary", q.question), ...picture(q), ...(q.choices ?? []).map((c) => el("div", "• " + c)), el("p", "Answer: " + q.answer), ...(q.explanation ? [plain(q.explanation)] : []))));
   }
 }
