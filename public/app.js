@@ -50,8 +50,11 @@ const say = (text) => ($("msg").textContent = text);
       const ring = Object.assign(el("span", ""), { className: "ring" });
       ring.append(el("b", "0%"));
       const info = el("small", "");
-      if (s.image) b.append(Object.assign(el("img", ""), { src: s.image, alt: "" }));
-      b.append(ring, el("strong", s.name), info);
+      const cover = Object.assign(el("span", ""), { className: "cover" });
+      if (s.image) cover.style.backgroundImage = `url("${encodeURI(s.image)}")`;
+      const body = Object.assign(el("span", ""), { className: "body" });
+      body.append(el("strong", s.name), info);
+      b.append(cover, ring, body);
       cards.set(s.id, { ring, info });
       $("subjects").append(b);
     }
