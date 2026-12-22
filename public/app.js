@@ -39,11 +39,12 @@ const say = (text) => ($("msg").textContent = text);
   }
   if ($("subjects")) {
     if (!session) return location.replace("login.html");
-    const { data, error } = await db.from("subjects").select("id,name").order("name");
+    const { data, error } = await db.from("subjects").select("*").order("name");
     if (error) return say("Couldn't load courses. Refresh to try again.");
     for (const s of data) {
       const b = el("button", s.name);
       b.onclick = () => go("?s=" + s.id);
+      if (s.image) b.prepend(Object.assign(el("img", ""), { src: s.image, alt: "" }));
       $("subjects").append(b);
     }
     // Show either the subjects list or one subject's questions, based on the address
