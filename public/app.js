@@ -29,6 +29,12 @@ const say = (text) => ($("msg").textContent = text);
     if (/dashboard|profile/.test(location.pathname)) space.setAttribute("aria-current", "page");
     $("auth").before(space, " ");
     $("auth").textContent = "Log out";
+    db.rpc("is_admin").then(({ data }) => {
+      if (!data) return;
+      const link = Object.assign(document.createElement("a"), { href: "admin.html", textContent: "Admin" });
+      if (location.pathname.includes("admin")) link.setAttribute("aria-current", "page");
+      $("auth").before(link, " ");
+    });
     $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
   }
   if ($("subjects")) {
