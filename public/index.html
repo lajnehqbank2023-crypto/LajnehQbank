@@ -12,6 +12,7 @@
 .tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:start}.tools input{flex:1 1 16rem;width:auto;margin:0;background:var(--card)}
 .year h2{border-inline-start:5px solid var(--sky);padding-inline-start:.8rem;margin-top:2.5rem}
 .courses a{display:flex;align-items:end;min-height:11rem;padding:1.25rem;border-radius:16px;color:#fff;font-weight:700;font-size:1.2rem;text-decoration:none;background:linear-gradient(160deg,#00adef,#1d2f3b 80%)}
+.courses a{flex-direction:column;align-items:start;justify-content:end;background-size:cover;background-position:center;text-shadow:0 1px 4px #000a}.courses small{font-size:.9rem;font-weight:500}
 .cta{background:#00719f;color:#fff;text-align:center}.cta .btn{background:#fff;color:#00719f;border-color:#fff}
 footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 [hidden]{display:none!important}
@@ -21,11 +22,26 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 <main class="home">
 <div class="wrap intro"><div><h1>Study the questions <span>that matter</span></h1>
 <p class="lead">The question bank of the Medicine and Surgery Committee. Practise by subject and check your answers as you go.</p>
-<a class="btn" href="subjects.html">Start studying</a></div>
+<a class="btn" href="#courses">Start studying</a></div>
 </div>
 <div class="wrap"><div class="steps"><div><b>Choose</b>your subject</div><div><b>Answer</b>at your own pace</div><div><b>Review</b>what you missed</div></div></div>
+<div class="wrap" id="courses" hidden><h2>Courses</h2><div class="courses" id="courseList"></div></div>
 <div class="cta"><div class="wrap"><h2>Ready to start studying?</h2><a class="btn" href="login.html">Create account</a></div></div>
 <footer>Medicine and Surgery Committee (لجنة الطب والجراحة)</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+(async () => {
+  const { data, error } = await db.rpc("home_courses");
+  if (error || !data.length) return;
+  const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  $("courseList").replaceChildren(...data.map((c) => {
+    const card = Object.assign(el("a", c.name), { href: "subjects.html?s=" + c.id });
+    if (c.image) card.style.backgroundImage = `linear-gradient(transparent 20%, #1d2f3be6), url("${encodeURI(c.image)}")`;
+    card.append(el("small", count(c.subjects, "subject") + " · " + count(c.questions, "question")));
+    return card;
+  }));
+  $("courses").hidden = false;
+})();
+</script></body></html>
