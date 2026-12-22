@@ -43,12 +43,30 @@ const say = (text) => ($("msg").textContent = text);
     if (!session) return location.replace("login.html");
     const { data, error } = await db.from("subjects").select("*").order("name");
     if (error) return say("Couldn't load courses. Refresh to try again.");
+    const cards = new Map();
     for (const s of data) {
-      const b = el("button", s.name);
+      const b = el("button", "");
       b.onclick = () => go("?s=" + s.id);
-      if (s.image) b.prepend(Object.assign(el("img", ""), { src: s.image, alt: "" }));
+      const ring = Object.assign(el("span", ""), { className: "ring" });
+      ring.append(el("b", "0%"));
+      const info = el("small", "");
+      if (s.image) b.append(Object.assign(el("img", ""), { src: s.image, alt: "" }));
+      b.append(ring, el("strong", s.name), info);
+      cards.set(s.id, { ring, info });
       $("subjects").append(b);
     }
+    // Share of each course's questions that this student has answered
+    const progress = async () => {
+      const { data: stats } = await db.rpc("dashboard_stats");
+      for (const { id, total, done } of stats?.subjects ?? []) {
+        const card = cards.get(id);
+        if (!card) continue;
+        const percent = total ? Math.floor((100 * done) / total) : 0;
+        card.ring.style.setProperty("--p", percent);
+        card.ring.firstChild.textContent = percent + "%";
+        card.info.textContent = done + " of " + total + " solved";
+      }
+    };
     // Show either the subjects list or one subject's questions, based on the address
     const show = () => {
       const id = new URLSearchParams(location.search).get("s");
@@ -58,7 +76,10 @@ const say = (text) => ($("msg").textContent = text);
       $("questions").replaceChildren();
       latest = null;
       if (subject) showQuestions(subject);
-      else say(data.length ? "Choose a course." : "No courses yet.");
+      else {
+        say(data.length ? "Choose a course." : "No courses yet.");
+        progress();
+      }
       scrollTo(0, 0);
     };
     const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
