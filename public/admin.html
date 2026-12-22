@@ -12,13 +12,14 @@ summary{cursor:pointer}[hidden]{display:none!important}
 <nav><a href="dashboard.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth">Log in</a></span></nav>
 <main><h1>Admin</h1><p id="msg" role="status">Checking access…</p>
 <div id="panel" hidden>
-<div class="bar"><select id="course" aria-label="Course"></select><button class="btn alt" id="newCourse">New course</button><button class="btn alt" id="delCourse">Delete course</button></div>
-<form class="bar" id="courseForm" hidden><input name="name" placeholder="Course name" required><button class="btn">Add</button></form>
-<div class="bar"><button class="btn" data-view="list">Questions</button><button class="btn alt" data-view="add">Add question</button><button class="btn alt" data-view="json">Import JSON</button></div>
+<div class="bar"><select id="course" aria-label="Course"></select><button class="btn alt" id="newCourse">New course</button><button class="btn alt" id="editCourse">Edit course</button><button class="btn alt" id="delCourse">Delete course</button></div>
+<form class="box" id="courseForm" hidden><label>Course name<input name="name" required></label><label>Level<select name="level"><option value="">Not set</option><option>year-1</option><option>year-2</option><option>year-3</option><option>minor</option><option>major</option><option>others</option></select></label><label>Picture<input type="file" name="picture" accept="image/*"></label><button class="btn">Save course</button></form>
+<div class="bar"><button class="btn" data-view="list">Questions</button><button class="btn alt" data-view="add">Add question</button><button class="btn alt" data-view="json">Import JSON</button><button class="btn alt" data-view="students">Students</button></div>
 <section id="list"><div class="bar"><input id="search" placeholder="Search"><select id="topic" aria-label="Subject"></select><select id="status" aria-label="Status"><option value="">All</option><option value="hidden">Needs review or picture</option></select></div>
 <div class="bar"><input id="rename" placeholder="New name for the selected subject"><button class="btn alt" id="doRename">Rename subject</button></div><p id="count"></p><div id="rows"></div></section>
 <section id="add" hidden></section>
 <section id="json" hidden><div class="box"><label>lajneh-questions/v1 files<input type="file" id="files" accept=".json" multiple></label><p>The course and subjects are created from the file. Questions already there are skipped.</p></div></section>
+<section id="students" hidden><div class="bar"><input id="who" placeholder="Search name, phone or email"></div><p id="total"></p><div id="people"></div></section>
 <datalist id="topics"></datalist></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
 <script src="admin.js"></script></body></html>
