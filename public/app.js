@@ -31,6 +31,8 @@ const say = (text) => ($("msg").textContent = text);
     $("auth").textContent = "Log out";
     db.rpc("is_admin").then(({ data }) => {
       if (!data) return;
+      space.remove();
+      document.querySelector("nav a").href = "admin.html";
       const link = Object.assign(document.createElement("a"), { href: "admin.html", textContent: "Admin" });
       if (location.pathname.includes("admin")) link.setAttribute("aria-current", "page");
       $("auth").before(link, " ");
