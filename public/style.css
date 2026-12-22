@@ -113,3 +113,17 @@ input,select,textarea{font-size:max(16px,1em)!important}
 .card progress{display:block;width:100%;accent-color:var(--blue);margin-bottom:1rem}
 .answer{padding:1rem;background:var(--bg);border-radius:10px}.card [hidden]{display:none}
 @media(max-width:700px){.course{grid-template-columns:minmax(0,1fr)}}
+.card h3,.answer,details summary{white-space:pre-line}.card select{width:100%;font:inherit;padding:.5rem}
+.options{display:grid;gap:.5rem}.options .right{border:2px solid #1a8f4c}.options .wrong{border:2px solid #c73535}
+.pic{max-width:100%;border-radius:10px}
+
+/* Phone header: logo on its own row, equal-width links under it */
+@media(max-width:640px){
+  body nav{display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:.6rem;border-radius:20px}
+  body nav>a{margin:0}
+  body nav span{display:flex;width:100%;gap:.3rem;font-size:.95rem}
+  body nav span a{flex:1 1 auto;margin:0;padding:.45rem .3rem;text-align:center}
+  body nav span .theme{flex:none}
+}
+@media(max-width:750px){body .app{align-content:start;min-height:0}}
+#info:empty{display:none}
