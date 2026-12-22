@@ -202,11 +202,44 @@ function drawStudents() {
   }));
 }
 $("who").oninput = drawStudents;
-document.querySelector('[data-view="students"]').addEventListener("click", async () => {
-  const { data, error } = await db.rpc("admin_students");
-  if (error) return say("Couldn't load students: " + error.message);
-  students = data; drawStudents();
-});
+async function analytics() {
+  const people = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.rpc("admin_students").range(from, from + 999);
+    if (error) return say("Couldn't load analytics: " + error.message);
+    people.push(...data);
+    if (data.length < 1000) break;
+  }
+  students = people;
+  drawStudents();
+  const counts = await Promise.all(courses.map((c) => db.from("questions").select("id", { count: "exact", head: true }).eq("subject_id", c.id)));
+  const sum = (field) => people.reduce((n, p) => n + Number(p[field]), 0);
+  const answered = sum("answered"), week = Date.now() - 7 * 864e5;
+  $("stats").replaceChildren(...[
+    ["Students", people.length],
+    ["Active in 7 days", people.filter((p) => Date.parse(p.last_active) > week).length],
+    ["Answers", answered],
+    ["Correct", answered ? Math.round((100 * sum("correct")) / answered) + "%" : "-"],
+    ["Courses", courses.length],
+    ["Questions", counts.reduce((n, r) => n + (r.count ?? 0), 0)],
+  ].map(([label, value]) => {
+    const box = el("div", label); box.className = "box"; box.prepend(el("b", value));
+    return box;
+  }));
+  $("perCourse").replaceChildren(...courses.map((c, i) => {
+    const line = el("div", ""); line.className = "line";
+    line.append(el("span", c.name), el("span", counts[i].count ?? "-"));
+    return line;
+  }));
+}
+const section = (name) => {
+  for (const b of document.querySelectorAll("[data-main]")) {
+    b.className = b.dataset.main === name ? "btn" : "btn alt";
+    $(b.dataset.main).hidden = b.dataset.main !== name;
+  }
+  if (name === "analytics") analytics();
+};
+document.querySelectorAll("[data-main]").forEach((b) => (b.onclick = () => section(b.dataset.main)));
 $("delCourse").onclick = async () => {
   if (!course() || !confirm("Delete this course and all its questions?")) return;
   const { error } = await db.from("subjects").delete().eq("id", course());
@@ -224,5 +257,7 @@ $("doRename").onclick = async () => {
   if (!session) return location.replace("login.html");
   const { data, error } = await db.rpc("is_admin");
   if (error || !data) return say("This account doesn't have admin access.");
-  say(""); $("panel").hidden = false; loadCourses();
+  say(""); $("panel").hidden = false;
+  await loadCourses();
+  section("analytics");
 })();
