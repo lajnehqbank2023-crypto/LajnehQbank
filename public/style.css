@@ -140,12 +140,15 @@ input,select,textarea{font-size:max(16px,1em)!important}
 .ring b{display:grid;place-items:center;width:3.6rem;height:3.6rem;border-radius:50%;background:var(--card);font-size:1rem}
 @media(max-width:640px){#subjects{grid-template-columns:minmax(0,1fr)}}
 /* Animated course button */
-#subjects .go{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:.6rem;margin-top:.9rem;padding:.85rem;border-radius:999px;background:linear-gradient(90deg,#00719f,#00adef,#00719f);background-size:200% 100%;color:#fff;font-weight:700;font-size:1rem;box-shadow:0 8px 20px #00adef66;animation:flow 3s linear infinite,pulse 2s ease-in-out infinite}
-#subjects .go::after{content:"";position:absolute;inset-block:0;width:35%;left:-45%;background:linear-gradient(100deg,transparent,#ffffff80,transparent);animation:shine 2.4s ease-in-out infinite}
-#subjects .go i{font-style:normal;animation:nudge 1s ease-in-out infinite}
-#subjects button:active .go{transform:scale(.95)}
+:is(#subjects,#courseList) .go{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:.6rem;margin-top:.9rem;padding:.85rem;border-radius:999px;background:linear-gradient(90deg,#00719f,#00adef,#00719f);background-size:200% 100%;color:#fff;font-weight:700;font-size:1rem;box-shadow:0 8px 20px #00adef66;animation:flow 3s linear infinite,pulse 2s ease-in-out infinite}
+:is(#subjects,#courseList) .go::after{content:"";position:absolute;inset-block:0;width:35%;left:-45%;background:linear-gradient(100deg,transparent,#ffffff80,transparent);animation:shine 2.4s ease-in-out infinite}
+:is(#subjects,#courseList) .go i{font-style:normal;animation:nudge 1s ease-in-out infinite}
+#subjects button:active .go,#courseList a:active .go{transform:scale(.95)}
 @keyframes flow{to{background-position:-200% 0}}
 @keyframes pulse{50%{box-shadow:0 8px 28px #00adefcc}}
 @keyframes shine{60%,100%{left:120%}}
 @keyframes nudge{50%{transform:translateX(6px)}}
-@media(prefers-reduced-motion:reduce){#subjects .go,#subjects .go::after,#subjects .go i{animation:none}}
+@media(prefers-reduced-motion:reduce){:is(#subjects,#courseList) .go,:is(#subjects,#courseList) .go::after,:is(#subjects,#courseList) .go i{animation:none}}
+#courseList a{position:relative}
+#courseList .go{position:absolute;top:.8rem;right:.8rem;margin:0;padding:.5rem .9rem;font-size:.85rem;text-shadow:none}
+#courseList a{min-height:12rem;padding-top:4.25rem;align-items:flex-start;justify-content:flex-end;text-align:start}
