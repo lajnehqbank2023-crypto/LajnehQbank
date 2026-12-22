@@ -13,6 +13,8 @@
 .year h2{border-inline-start:5px solid var(--sky);padding-inline-start:.8rem;margin-top:2.5rem}
 .courses a{display:flex;align-items:end;min-height:11rem;padding:1.25rem;border-radius:16px;color:#fff;font-weight:700;font-size:1.2rem;text-decoration:none;background:linear-gradient(160deg,#00adef,#1d2f3b 80%)}
 .courses a{flex-direction:column;align-items:start;justify-content:end;background-size:cover;background-position:center;text-shadow:0 1px 4px #000a}.courses small{font-size:.9rem;font-weight:500}
+.tools select{padding:.7rem 1rem;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.year h3{border-inline-start:5px solid var(--sky);padding-inline-start:.8rem;margin-top:2rem}
 .cta{background:#00719f;color:#fff;text-align:center}.cta .btn{background:#fff;color:#00719f;border-color:#fff}
 footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 [hidden]{display:none!important}
@@ -25,7 +27,7 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 <a class="btn" href="#courses">Start studying</a></div>
 </div>
 <div class="wrap"><div class="steps"><div><b>Choose</b>your subject</div><div><b>Answer</b>at your own pace</div><div><b>Review</b>what you missed</div></div></div>
-<div class="wrap" id="courses" hidden><h2>Courses</h2><div class="courses" id="courseList"></div></div>
+<div class="wrap" id="courses" hidden><h2>Courses</h2><div class="tools"><input id="search" type="search" placeholder="Search courses" aria-label="Search courses"><select id="level" aria-label="Year"><option value="">All years</option></select></div><div id="courseList"></div><p id="none" hidden>No courses match your search.</p></div>
 <div class="cta"><div class="wrap"><h2>Ready to start studying?</h2><a class="btn" href="login.html">Create account</a></div></div>
 <footer>Medicine and Surgery Committee (لجنة الطب والجراحة)</footer>
 </main>
@@ -36,12 +38,32 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
   const { data, error } = await db.rpc("home_courses");
   if (error || !data.length) return;
   const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
-  $("courseList").replaceChildren(...data.map((c) => {
-    const card = Object.assign(el("a", c.name), { href: "subjects.html?s=" + c.id });
-    if (c.image) card.style.backgroundImage = `linear-gradient(transparent 20%, #1d2f3be6), url("${encodeURI(c.image)}")`;
-    card.append(el("small", count(c.subjects, "subject") + " · " + count(c.questions, "question")));
-    return card;
-  }));
+  const names = { "year-1": "First year", "year-2": "Second year", "year-3": "Third year", minor: "Minor", major: "Major", others: "Others" };
+  const levelOf = (c) => (c.level in names ? c.level : "others");
+  const used = Object.keys(names).filter((l) => data.some((c) => levelOf(c) === l));
+  $("level").append(...used.map((l) => new Option(names[l], l)));
+  const card = (c) => {
+    const a = Object.assign(el("a", c.name), { href: "subjects.html?s=" + c.id });
+    if (c.image) a.style.backgroundImage = `linear-gradient(transparent 20%, #1d2f3be6), url("${encodeURI(c.image)}")`;
+    a.append(el("small", count(c.subjects, "subject") + " · " + count(c.questions, "question")));
+    return a;
+  };
+  const draw = () => {
+    const text = $("search").value.trim().toLowerCase(), level = $("level").value;
+    const sections = used.filter((l) => !level || l === level).map((l) => {
+      const found = data.filter((c) => levelOf(c) === l && c.name.toLowerCase().includes(text));
+      if (!found.length) return null;
+      const section = Object.assign(el("section", ""), { className: "year" });
+      const grid = Object.assign(el("div", ""), { className: "courses" });
+      grid.append(...found.map(card));
+      section.append(el("h3", names[l]), grid);
+      return section;
+    }).filter(Boolean);
+    $("courseList").replaceChildren(...sections);
+    $("none").hidden = sections.length > 0;
+  };
+  $("search").oninput = $("level").onchange = draw;
+  draw();
   $("courses").hidden = false;
 })();
 </script></body></html>
