@@ -25,6 +25,9 @@ const say = (text) => ($("msg").textContent = text);
   const { data: { session } } = await db.auth.getSession();
   if (session) {
     document.querySelector("nav a")?.setAttribute("href", "dashboard.html");
+    const space = Object.assign(document.createElement("a"), { href: "dashboard.html", textContent: "Student Space" });
+    if (location.pathname.includes("dashboard")) space.setAttribute("aria-current", "page");
+    $("auth").before(space, " ");
     $("auth").textContent = "Log out";
     $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
   }
@@ -50,11 +53,7 @@ const say = (text) => ($("msg").textContent = text);
       scrollTo(0, 0);
     };
     const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
-    document.querySelector('nav a[href="subjects.html"]').onclick = (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      e.preventDefault();
-      go("");
-    };
+    window.showCourses = () => go("");
     addEventListener("popstate", show);
     show();
   }
@@ -100,7 +99,7 @@ async function showQuestions(subject) {
   });
   const select = (tab) => tabs.forEach((t) => t.setAttribute("aria-pressed", t === tab));
   const side = make("aside", "side",
-    button("tab", "‹ All courses", () => document.querySelector('nav a[href="subjects.html"]').click()),
+    button("tab", "‹ All courses", () => window.showCourses()),
     el("h2", subject.name), ...tabs);
   $("questions").replaceChildren(make("div", "course", side, content));
   select(tabs[0]);
