@@ -39,17 +39,21 @@ async function loadRows() {
   $("topic").replaceChildren(new Option("All subjects", ""), ...topics.map((t) => new Option(t)));
   if (topics.includes(keep)) $("topic").value = keep;
   $("topics").replaceChildren(...topics.map((t) => new Option(t)));
+  boxes.clear();
   draw();
 }
 
+const boxes = new Map();
 function draw() {
   const text = $("search").value.toLowerCase(), topic = $("topic").value;
   const found = rows.filter((q) => (!topic || q.topic === topic) && (!$("status").value || hiddenFromStudents(q)) && q.question.toLowerCase().includes(text));
   $("count").textContent = found.length + " questions" + (found.length > 100 ? " (showing 100, search to narrow)" : "");
   $("rows").replaceChildren(...found.slice(0, 100).map((q) => {
+    if (boxes.has(q)) return boxes.get(q);
     const box = el("details", ""); box.className = "box";
     box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + q.question));
     box.ontoggle = () => { if (box.open && box.children.length === 1) box.append(editor(q)); };
+    boxes.set(q, box);
     return box;
   }));
 }
@@ -131,6 +135,7 @@ async function importFile(file) {
       generated: q.generated ?? null, image: q.image ?? null, review: q.review ?? null };
   });
   let target = courses.find((c) => c.name.toLowerCase() === data.course.name.toLowerCase());
+  const created = !target;
   if (!target) {
     const res = await db.from("subjects").insert({ name: data.course.name, level: data.course.level }).select("id,name").single();
     if (res.error) throw res.error;
@@ -138,7 +143,10 @@ async function importFile(file) {
   }
   const have = new Set((await fetchAll(target.id)).map(key));
   const fresh = list.filter((q) => !have.has(key(q))).map((q) => ({ ...q, subject_id: target.id }));
-  if (fresh.length) { const { error } = await db.from("questions").insert(fresh); if (error) throw error; }
+  if (fresh.length) { const { error } = await db.from("questions").insert(fresh); if (error) {
+    if (created) { await db.from("subjects").delete().eq("id", target.id); courses = courses.filter((c) => c !== target); }
+    throw error;
+  } }
   return { id: target.id, text: `${file.name}: ${fresh.length} added, ${list.length - fresh.length} skipped, ${fresh.filter(hiddenFromStudents).length} hidden` };
 }
 
