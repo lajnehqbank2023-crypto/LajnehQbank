@@ -193,7 +193,7 @@ function drawStudents() {
   const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Asia/Amman" }) : "never");
   $("total").textContent = found.length + " students";
   $("people").replaceChildren(...found.map((p) => {
-    const box = el("details", ""); box.className = "box";
+    const box = el("details", ""); box.className = "box person";
     box.append(el("summary", (p.full_name || p.email || "No name") + (p.year ? " · Year " + p.year : "")),
       el("div", "Phone: " + (p.phone ?? "-")), el("div", "Email: " + (p.email ?? "-")),
       el("div", "Joined: " + date(p.joined)), el("div", "Last answer: " + date(p.last_active)),
@@ -226,9 +226,16 @@ async function analytics() {
     const box = el("div", label); box.className = "box"; box.prepend(el("b", value));
     return box;
   }));
+  const best = people.filter((p) => p.answered > 0).sort((a, b) => b.answered - a.answered).slice(0, 5);
+  $("top").replaceChildren(...(best.length ? best.map((p, i) => {
+    const line = el("div", ""); line.className = "line";
+    line.append(el("span", i + 1 + ". " + (p.full_name || p.email || "No name")), el("b", p.answered));
+    return line;
+  }) : [el("p", "No answers yet.")]));
   $("perCourse").replaceChildren(...courses.map((c, i) => {
     const line = el("div", ""); line.className = "line";
-    line.append(el("span", c.name), el("span", counts[i].count ?? "-"));
+    const bar = Object.assign(el("progress", ""), { max: Math.max(1, ...counts.map((r) => r.count ?? 0)), value: counts[i].count ?? 0 });
+    line.append(el("span", c.name), el("b", counts[i].count ?? "-"), bar);
     return line;
   }));
 }
