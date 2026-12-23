@@ -173,3 +173,10 @@ input,select,textarea{font-size:max(16px,1em)!important}
 #courseList small b{font-size:1.35rem}
 /* White logo in dark mode */
 :root[data-theme="dark"] img[src="logo.png"]{content:url(logo-dark.png);background:transparent}
+/* Subject checklist with question counts */
+.card>.chip{margin-bottom:.6rem}
+.card .subject{display:flex;align-items:center;gap:.75rem;margin:.4rem 0;padding:.75rem .9rem;border:1px solid var(--line);border-radius:12px;cursor:pointer;text-align:start}
+.subject input{width:1.15rem;height:1.15rem;margin:0;padding:0;flex:none;accent-color:var(--blue)}
+.subject span{flex:1;min-width:0;overflow-wrap:anywhere}
+.subject b{min-width:2.4rem;padding:.1rem .5rem;border-radius:999px;background:var(--bg);text-align:center;font-size:.9rem}
+.subject:has(input:checked){border-color:var(--blue);background:#00adef1a}
