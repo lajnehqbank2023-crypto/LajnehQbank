@@ -53,7 +53,7 @@ function draw() {
   $("rows").replaceChildren(...found.slice(0, 100).map((q) => {
     if (boxes.has(q)) return boxes.get(q);
     const box = el("details", ""); box.className = "box";
-    box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + q.question));
+    box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + (q.exam ? "[" + EXAMS.find(([v]) => v === q.exam)?.[1] + "] " : "") + q.question));
     box.ontoggle = () => { if (box.open && box.children.length === 1) box.append(editor(q)); };
     boxes.set(q, box);
     return box;
@@ -163,7 +163,7 @@ $("files").onchange = async (e) => {
     try { const r = await importFile(file); last = r.id; report.push(r.text); }
     catch (error) { report.push(file.name + " not imported: " + error.message); }
   }
-  e.target.value = ""; e.target.disabled = false;
+  e.target.value = ""; e.target.disabled = false; $("importExam").value = "";
   await loadCourses(last);
   say(report.join(" · "));
 };
@@ -271,6 +271,8 @@ $("bulkExam").append(...examOptions());
 $("doExam").onclick = async () => {
   const topic = $("topic").value;
   if (!topic) return say("Choose a subject in the list first.");
+  const label = $("bulkExam").selectedOptions[0].text;
+  if (!confirm(`Set "${label}" for every question in "${topic}"?`)) return;
   const { error } = await db.from("questions").update({ exam: $("bulkExam").value }).eq("subject_id", course()).eq("topic", topic);
   if (!fail(error)) { say("Exam set for " + topic + "."); loadRows(); }
 };
