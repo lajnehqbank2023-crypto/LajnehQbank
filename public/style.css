@@ -160,3 +160,14 @@ input,select,textarea{font-size:max(16px,1em)!important}
   #courses .tools :is(input,select){width:100%;box-sizing:border-box;margin:0}
   #courseList a{min-height:10.5rem}
 }
+/* Name on top; counts bottom left, button bottom right */
+#courseList a{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;column-gap:.6rem}
+#courseList strong{grid-column:1/-1;align-self:start}
+#courseList .counts{grid-area:2/1;flex-direction:column;align-items:flex-start;align-self:end}
+#courseList .go{grid-area:2/2;align-self:end;margin:0}
+/* Two separate counts with a line between them */
+#courseList .counts{flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:0}
+#courseList small{display:grid;justify-items:center;padding:0 .7rem;border-radius:0;background:none;font-size:.75rem;line-height:1.3}
+#courseList small:first-child{padding-inline-start:0}
+#courseList small+small{border-inline-start:2px solid #ffffff66}
+#courseList small b{font-size:1.35rem}
