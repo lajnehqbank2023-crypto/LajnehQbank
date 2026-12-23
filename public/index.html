@@ -45,7 +45,9 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
   const card = (c) => {
     const a = Object.assign(el("a", c.name), { href: "subjects.html?s=" + c.id });
     if (c.image) a.style.backgroundImage = `linear-gradient(transparent 20%, #1d2f3be6), url("${encodeURI(c.image)}")`;
-    a.append(el("small", count(c.subjects, "subject") + " · " + count(c.questions, "question")));
+    const stats = Object.assign(el("span", ""), { className: "counts" });
+    stats.append(el("small", count(c.subjects, "subject")), el("small", count(c.questions, "question")));
+    a.append(stats);
     const action = Object.assign(el("span", "Go to course"), { className: "go" });
     action.append(el("i", "➜"));
     a.append(action);
