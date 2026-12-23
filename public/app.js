@@ -177,6 +177,7 @@ async function showQuestions(subject) {
     number.setAttribute("aria-label", "Number of questions");
     number.oninput = () => { state.count = Number(number.value); update(); };
     const available = el("small", "");
+    const presets = make("div", "presets", ...[10, 20, 40, 100].map((n) => button("chip", String(n), () => { number.value = state.count = n; update(); })));
     const start = button("btn start", "Start", () => {
       if (state.mode === "browse") return read(pool());
       const list = pool().sort(() => Math.random() - 0.5).slice(0, Math.min(Math.max(1, Math.floor(state.count) || 10), 100));
@@ -192,9 +193,10 @@ async function showQuestions(subject) {
       }
       const n = pool().length;
       available.textContent = n + " available · up to 100 per test";
+      presets.childNodes.forEach((c) => c.setAttribute("aria-pressed", Number(c.textContent) === state.count));
       number.parentNode && (number.parentNode.hidden = state.mode === "browse");
       start.disabled = !n;
-      start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test";
+      start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test · " + Math.min(n, Math.max(1, Math.floor(state.count) || 10), 100) + " questions";
     };
 
     content.replaceChildren(make("div", "card",
@@ -203,7 +205,7 @@ async function showQuestions(subject) {
       part("Question type", options("source", [["past", "Past years"], ["review", "Review questions"], ["both", "Both"]], update)),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
       ...(rows.length ? [part("Subjects", toggle, ...rows.map((r) => r.row))] : []),
-      part("Number of questions", number, available),
+      part("Number of questions", number, presets, available),
       part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
       start));
     update();
