@@ -218,3 +218,4 @@ input,select,textarea{font-size:max(16px,1em)!important}
 .quiz .card progress{height:.6rem;margin-top:.5rem}
 .quiz .answer{border-inline-start:4px solid var(--sky);line-height:1.7}
 @media(max-width:640px){.quiz .card{padding:1.1rem}}
+.quiz .subject[hidden]{display:none}
