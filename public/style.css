@@ -180,3 +180,14 @@ input,select,textarea{font-size:max(16px,1em)!important}
 .subject span{flex:1;min-width:0;overflow-wrap:anywhere}
 .subject b{min-width:2.4rem;padding:.1rem .5rem;border-radius:999px;background:var(--bg);text-align:center;font-size:.9rem}
 .subject:has(input:checked){border-color:var(--blue);background:#00adef1a}
+/* Test setup screen */
+.quiz{max-width:44rem;margin:auto;text-align:start}.quiz>.chip{margin-bottom:.75rem}
+.quiz h2{margin:0 0 .5rem;text-align:center}
+.part{border-top:1px solid var(--line);padding:1.1rem 0}
+.options-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.6rem}
+.option{display:grid;gap:.3rem;justify-items:center;text-align:center;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:.8rem;cursor:pointer}
+.option small{opacity:.7;font-size:.8rem}
+.option[aria-pressed="true"]{border:2px solid var(--blue);background:#00adef1f}
+.quiz input[type=number]{display:block;width:7rem;margin:0 auto .4rem;text-align:center;font:inherit;font-weight:700}
+.part>small{display:block;text-align:center}.subject.empty{opacity:.45}
+.quiz .subject b{font-size:.8rem;white-space:nowrap}
