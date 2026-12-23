@@ -22,7 +22,7 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 </style></head><body>
 <!-- Intro: start -->
 <style>
-#intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem;overflow:hidden;background:radial-gradient(circle at var(--x,50%) var(--y,45%),#00adef38,transparent 45%),var(--bg);animation:in-out .5s ease 10s forwards;transition:opacity .5s,transform .5s;--gray:#b3b3b3;--navy:#43515a;--brand:#00adef}
+#intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem;overflow:hidden;background:radial-gradient(circle at 50% 45%,#00adef38,transparent 45%),var(--bg);animation:in-out .5s ease 10s forwards;transition:opacity .5s,transform .5s;--gray:#b3b3b3;--navy:#43515a;--brand:#00adef}
 :root[data-theme="dark"] #intro{--gray:#fff;--navy:#fff;--brand:#fff}
 #intro.done{opacity:0;transform:scale(1.25);pointer-events:none}
 #intro .art{width:min(34rem,92vw);height:auto;max-height:50vh;overflow:visible}
@@ -90,10 +90,8 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
   addEventListener("keydown", key);
   // Enter the site automatically when the animation ends
   setTimeout(close, still ? 2000 : 5200);
-  // Layers and light follow the finger or mouse
+  // Layers follow the finger or mouse
   box.onpointermove = (e) => {
-    box.style.setProperty("--x", e.clientX + "px");
-    box.style.setProperty("--y", e.clientY + "px");
     if (still) return;
     box.style.setProperty("--px", e.clientX / innerWidth - 0.5);
     box.style.setProperty("--py", e.clientY / innerHeight - 0.5);
