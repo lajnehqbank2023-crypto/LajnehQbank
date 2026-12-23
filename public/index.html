@@ -20,6 +20,79 @@ footer{background:#1d2a33;color:#c5d3db;text-align:center;padding:2rem 1rem}
 [hidden]{display:none!important}
 .banner{display:block;width:100%;height:auto}.intro{text-align:center;justify-items:center}.intro .lead{margin-inline:auto}
 </style></head><body>
+<!-- Intro: start -->
+<style>
+#intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;padding:1.5rem;background:radial-gradient(circle at var(--x,50%) var(--y,45%),#00adef2e,transparent 45%),var(--bg);cursor:pointer;animation:intro-out .5s ease 6s forwards;transition:opacity .45s,transform .45s}
+#intro.done{opacity:0;transform:scale(1.06);pointer-events:none}
+#intro img{width:min(20rem,75vw);height:auto;animation:intro-logo .8s cubic-bezier(.2,1.4,.4,1) both}
+#intro svg{width:min(22rem,80vw);height:3rem;fill:none;stroke:var(--sky);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#intro path{stroke-dasharray:100;stroke-dashoffset:100;animation:intro-line 1.3s ease-in-out .4s forwards}
+#intro .word{direction:ltr;min-height:1.3em;margin:0;font-size:clamp(2rem,9vw,3.6rem);font-weight:700;line-height:1.3;white-space:nowrap;color:var(--ink)}
+#intro .word span{display:inline-block;white-space:pre;animation:intro-letter .35s ease both;transition:transform .2s,color .2s}
+#intro .word span.blue{color:var(--sky)}
+#intro .word span:hover{transform:translateY(-8px);color:var(--blue)}
+#intro .word::after{content:"";display:inline-block;width:3px;height:.9em;margin-inline-start:4px;vertical-align:-.1em;background:var(--sky);animation:intro-caret .7s steps(1) infinite}
+#intro small{position:absolute;bottom:2rem;color:var(--muted);font-size:.9rem}
+@keyframes intro-logo{from{opacity:0;transform:scale(.6) translateY(20px)}}
+@keyframes intro-line{to{stroke-dashoffset:0}}
+@keyframes intro-letter{from{opacity:0;transform:translateY(18px) scale(.7)}}
+@keyframes intro-caret{50%{opacity:0}}
+@keyframes intro-out{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro img,#intro .word span,#intro .word::after{animation:none}#intro path{animation:none;stroke-dashoffset:0}}
+</style>
+<div id="intro">
+  <img src="logo.png" alt="لجنة الطب والجراحة">
+  <svg viewBox="0 0 300 50" aria-hidden="true"><path pathLength="100" d="M0 25H100L112 14L124 36L140 3L156 47L168 25H300"/></svg>
+  <p class="word" aria-label="Question Bank"></p>
+  <small>اضغط للتخطي</small>
+</div>
+<script>
+(() => {
+  const box = document.getElementById("intro");
+  // Once per visit; add ?intro to the address to replay it
+  try {
+    if (sessionStorage.getItem("intro") && !location.search.includes("intro")) return box.remove();
+    sessionStorage.setItem("intro", "1");
+  } catch {}
+  // Use the student's light/dark choice before app.js loads
+  let theme;
+  try { theme = localStorage.getItem("theme"); } catch {}
+  document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  const word = box.querySelector(".word"), text = "Question Bank";
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0, timer, closed = false;
+  const type = () => {
+    const letter = document.createElement("span");
+    letter.textContent = text[i];
+    if (i > 8) letter.className = "blue";
+    word.append(letter);
+    if (++i < text.length) timer = setTimeout(type, still ? 0 : 90);
+  };
+  timer = setTimeout(type, still ? 0 : 700);
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    box.classList.add("done");
+    document.body.style.overflow = "";
+    removeEventListener("keydown", close);
+    setTimeout(() => box.remove(), 500);
+  };
+  document.body.style.overflow = "hidden";
+  box.onclick = close;
+  addEventListener("keydown", close);
+  // The light behind the logo follows the finger or mouse
+  box.onpointermove = (e) => {
+    box.style.setProperty("--x", e.clientX + "px");
+    box.style.setProperty("--y", e.clientY + "px");
+  };
+  setTimeout(close, still ? 1500 : 3200);
+})();
+</script>
+<!-- Intro: end -->
+
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html" aria-current="page">Home</a> <a href="login.html" id="auth">Log in</a></span></nav>
 <main class="home">
 <div class="wrap intro"><div><h1>Study the questions <span>that matter</span></h1>
