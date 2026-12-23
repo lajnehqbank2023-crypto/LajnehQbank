@@ -149,6 +149,14 @@ input,select,textarea{font-size:max(16px,1em)!important}
 @keyframes shine{60%,100%{left:120%}}
 @keyframes nudge{50%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){:is(#subjects,#courseList) .go,:is(#subjects,#courseList) .go::after,:is(#subjects,#courseList) .go i{animation:none}}
-#courseList a{position:relative}
-#courseList .go{position:absolute;bottom:.8rem;right:.8rem;margin:0;padding:.5rem .9rem;font-size:.85rem;text-shadow:none}
-#courseList a{min-height:12rem;padding-bottom:4.25rem;align-items:flex-start;justify-content:flex-end;text-align:start}
+/* Home course cards: name, counts under it, button at the bottom right */
+#courseList a{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:.6rem;min-height:12rem;padding:1.1rem;text-align:start;overflow-wrap:anywhere}
+#courseList .counts{display:flex;flex-wrap:wrap;gap:.4rem}
+#courseList small{padding:.2rem .7rem;border-radius:999px;background:#ffffff2e;text-shadow:none;white-space:nowrap}
+#courseList .go{align-self:flex-end;margin:.2rem 0 0;padding:.55rem 1.1rem;font-size:.85rem;text-shadow:none}
+@media(max-width:640px){
+  #courseList .courses{grid-template-columns:minmax(0,1fr)}
+  #courses .tools{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
+  #courses .tools :is(input,select){width:100%;box-sizing:border-box;margin:0}
+  #courseList a{min-height:10.5rem}
+}
