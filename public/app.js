@@ -124,12 +124,15 @@ async function showQuestions(subject) {
     button("chip", "‹ All courses", () => window.showCourses()), content));
 
   // Radio-style cards: returns the row and remembers the pick in state
-  const state = { source: "both", progress: "all", mode: "study", count: 10 };
+  const EXAMS = { mid: "Mid", final: "Final", "mini-osce": "Mini OSCE", lab: "Lab" };
+  const exams = Object.keys(EXAMS).filter((e) => all.some((q) => q.exam === e));
+  const picked = new Set();
+  const inExam = (q) => !picked.size || picked.has(q.exam);
+  const state = { progress: "all", mode: "study", count: 10 };
   const topics = [...new Set(all.map((q) => q.topic).filter(Boolean))].sort();
   const chosen = new Set(topics);
-  const sources = { past: (q) => q.years?.length > 0, review: (q) => !q.years?.length, both: () => true };
   const progress = { all: () => true, unsolved: (q) => !last.has(q.id), incorrect: (q) => last.get(q.id) === false, correct: (q) => last.get(q.id) === true };
-  const fits = (q) => sources[state.source](q) && progress[state.progress](q);
+  const fits = (q) => inExam(q) && progress[state.progress](q);
   setup();
 
   async function save(q, correct) {
@@ -159,6 +162,16 @@ async function showQuestions(subject) {
     course.setAttribute("aria-label", "Course");
     course.onchange = () => window.openCourse(course.value);
 
+    const examCards = [["", "All"], ...exams.map((e) => [e, EXAMS[e]])].map(([value, title]) => {
+      const c = button("option", "", () => {
+        if (!value) picked.clear();
+        else picked.has(value) ? picked.delete(value) : picked.add(value);
+        update();
+      });
+      c.append(el("strong", title));
+      c.value = value;
+      return c;
+    });
     const rows = topics.map((name) => {
       const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(name) });
       const total = el("b", "");
@@ -186,7 +199,9 @@ async function showQuestions(subject) {
     // Questions without topics stay in while every box is ticked
     const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)) && (state.mode !== "exam" || q.choices?.length));
     const update = () => {
+      examCards.forEach((c) => c.setAttribute("aria-pressed", c.value ? picked.has(c.value) : !picked.size));
       for (const r of rows) {
+        r.row.hidden = !all.some((q) => q.topic === r.name && inExam(q));
         const n = all.filter((q) => q.topic === r.name && fits(q)).length;
         r.total.textContent = n + (n === 1 ? " question" : " questions");
         r.row.classList.toggle("empty", !n);
@@ -202,7 +217,7 @@ async function showQuestions(subject) {
     content.replaceChildren(make("div", "card",
       el("h2", "Build your test"),
       part("Course", course),
-      part("Question type", options("source", [["past", "Past years"], ["review", "Review questions"], ["both", "Both"]], update)),
+      ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
       ...(rows.length ? [part("Subjects", toggle, ...rows.map((r) => r.row))] : []),
       part("Number of questions", number, presets, available),
