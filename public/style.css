@@ -171,3 +171,5 @@ input,select,textarea{font-size:max(16px,1em)!important}
 #courseList small:first-child{padding-inline-start:0}
 #courseList small+small{border-inline-start:2px solid #ffffff66}
 #courseList small b{font-size:1.35rem}
+/* White logo in dark mode */
+:root[data-theme="dark"] img[src="logo.png"]{content:url(logo-dark.png);background:transparent}
