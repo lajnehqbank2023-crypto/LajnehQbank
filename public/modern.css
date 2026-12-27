@@ -1,0 +1,72 @@
+/* MEDORA modern interface layer — visual-only overrides; app logic is unchanged. */
+:root{
+  --bg:#f5f9ff;--card:#fff;--ink:#172b4d;--muted:#71819b;
+  --blue:#2867d8;--sky:#62b5f2;--line:#e3ebf6;--on:#fff;
+  --brand-soft:#edf5ff;--shadow:0 14px 38px rgba(28,74,133,.08);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 90% 0%,#e8f3ff 0,transparent 34%),var(--bg);color:var(--ink);font-family:Inter,"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.65}
+a{color:var(--blue);text-underline-offset:3px}
+nav{position:sticky;top:0;z-index:40;min-height:76px;padding:.75rem clamp(1rem,4vw,4rem);background:rgba(255,255,255,.88);border-bottom:1px solid rgba(220,232,247,.9);box-shadow:0 5px 24px rgba(28,74,133,.04);backdrop-filter:blur(16px)}
+nav span{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+nav span a{margin:0;padding:.55rem .9rem;border-radius:12px;color:#536987;font-size:.94rem;font-weight:600;transition:.2s}
+nav span a:hover,nav span a[aria-current=page]{background:var(--brand-soft);color:var(--blue)}
+.logo{height:46px;max-width:170px;object-fit:contain;background:#fff;border-radius:12px;padding:4px;box-shadow:0 3px 12px rgba(22,68,130,.06)}
+main{max-width:76rem;margin:auto;padding:clamp(1.5rem,4vw,3.5rem) clamp(1rem,3vw,2rem)}
+h1,h2,h3{color:#152b4b;letter-spacing:-.035em}
+h1{font-size:clamp(2rem,4vw,3.25rem);line-height:1.13}
+h2{font-size:clamp(1.35rem,2.4vw,2rem)}
+p,.lead{color:var(--muted)}
+button,.btn,input,select,textarea{font:inherit}
+button,.btn{border:0;border-radius:13px;background:linear-gradient(135deg,#3479e8,#2861c9);color:#fff;padding:.75rem 1.15rem;font-weight:700;box-shadow:0 8px 20px rgba(40,103,216,.18);transition:transform .18s,box-shadow .18s,filter .18s;cursor:pointer}
+button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(40,103,216,.22);filter:saturate(1.08)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+input,select,textarea{width:100%;min-height:46px;border:1px solid #dce6f3;border-radius:12px;background:#fbfdff;color:var(--ink);padding:.7rem .9rem;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{border-color:#77aaf0;box-shadow:0 0 0 4px rgba(79,145,230,.12);outline:0}
+label{display:grid;gap:.4rem;color:#465d7c;font-weight:600;margin:.85rem 0}
+form{display:grid;gap:.7rem}
+section,.box,.mock,.courses-panel,.activity-panel,.auth,.stats,.two,.work{border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow)}
+section{padding:clamp(1rem,2.5vw,1.6rem);margin:1.2rem 0}
+.auth{max-width:30rem;margin:3rem auto;padding:clamp(1.25rem,4vw,2.2rem)}
+.auth>img{display:block;max-width:150px;max-height:82px;object-fit:contain;margin:0 auto 1rem}
+.narrow{max-width:32rem}
+.app{background:transparent}
+.app aside{background:linear-gradient(180deg,#fff,#f4f8ff);border-right:1px solid var(--line);padding:1.25rem;box-shadow:8px 0 30px rgba(31,73,130,.035)}
+.app aside img{background:#fff;border:1px solid var(--line);box-shadow:0 5px 18px rgba(24,62,117,.06)}
+.app aside a{color:#5c6f8a;border-radius:12px;margin:.2rem 0;padding:.72rem .9rem;font-weight:600;transition:.18s}
+.app aside a.on,.app aside a:hover{background:#eaf3ff;color:var(--blue)}
+.app main{min-width:0;padding:clamp(1.25rem,3vw,2.5rem)}
+.app h1{font-size:clamp(1.8rem,3vw,2.5rem)}
+.grid{gap:1rem}
+.grid>*{min-width:0}
+.box,.courses-panel,.activity-panel,.stats,.two,.work{padding:1.15rem}
+.hero{border-radius:24px;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border-radius:14px}
+th,td{padding:.8rem .9rem;border-bottom:1px solid var(--line);text-align:start}
+th{background:#f1f6ff;color:#425a7b;font-weight:700}
+tr:last-child td{border-bottom:0}
+small,.muted{color:var(--muted)}
+hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
+footer{color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ .app{grid-template-columns:1fr!important}
+ .app aside{position:sticky;top:76px;z-index:25;display:flex;align-items:center;gap:.35rem;overflow-x:auto;white-space:nowrap;padding:.55rem .75rem;border-right:0;border-bottom:1px solid var(--line)}
+ .app aside img{display:none}
+ .app aside a{display:inline-flex;flex:0 0 auto;padding:.55rem .75rem;margin:0;font-size:.88rem}
+ .app main{padding:1.25rem 1rem}
+ .shell{grid-template-columns:1fr!important}
+ .adm .main{position:static;display:flex;overflow-x:auto;white-space:nowrap}
+}
+@media(max-width:560px){
+ nav{min-height:66px;padding:.55rem .8rem}
+ nav .logo{height:39px;max-width:125px}
+ nav span a{padding:.45rem .6rem;font-size:.85rem}
+ main{padding:1.5rem .9rem}
+ .auth{margin:1.25rem auto}
+ .hero{padding:1.25rem!important}
+ .grid{grid-template-columns:1fr!important}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
