@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Track your study progress and continue practising with Lajneh."><meta name="theme-color" content="#081b2b">
 <title>Lajneh | Student Dashboard</title><link rel="icon" href="logo.png">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=8">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
 </head><body class="student">
-<nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a><a href="login.html" id="auth">Log in</a></span></nav>
+<nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a><a href="login.html" id="auth">Login</a></span></nav>
 <div class="app"><aside aria-label="Main navigation">
 <a class="on" href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a href="profile.html">Profile</a></aside>
 <main><div class="edition-tag"><span></span> LAJNEH <b>STUDENT SPACE</b></div><h1 id="hello">Your progress</h1><p id="msg" role="status">Loading…</p>
@@ -12,17 +12,16 @@
 <div class="box"><b id="today">–</b>Answers today</div><div class="box"><b id="streak">–</b>Day streak</div></div>
 <div class="box courses-panel"><div class="section-kicker">KEEP THE MOMENTUM</div><h2>My courses</h2><div id="courses"></div></div>
 <div class="grid"><div class="box activity-panel"><div class="section-kicker">YOUR CONSISTENCY</div><h2>Last 7 days</h2><div class="week" id="week"></div></div></div></main></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=11"></script>
 <script>
 (async () => {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace("login.html");
   const name = session.user.user_metadata.full_name;
   if (name) $("hello").textContent = "Welcome, " + name.split(" ")[0];
-  const [{ data: s, error }] = await Promise.all([
-    
-    db.rpc("dashboard_stats")]);
-  if (error) return say("Couldn't load your progress. Refresh to try again.");
+  const [{ data: s, error }, list, auth] = await Promise.all([
+    db.rpc("dashboard_stats"), db.from("subjects").select("*"), db.auth.getUser()]);
+  if (error || list.error) return say("Couldn't load your progress. Refresh to try again.");
   say("");
   $("answered").textContent = s.answered;
   $("accuracy").textContent = s.answered ? Math.round((100 * s.correct) / s.answered) + "%" : "–";
@@ -38,7 +37,12 @@
     if (days.has(day(i))) d.className = "hit";
     $("week").append(d);
   }
-  for (const c of s.subjects) {
+  // Same rule as the courses page: the admin's choice for this year, plus courses added by hand
+  const meta = auth.data?.user?.user_metadata ?? {};
+  const assigned = list.data.some((c) => c.study_years?.length);
+  const mine = new Set(list.data.filter((c) => !assigned || c.study_years?.includes(Number(meta.year))
+    || (meta.extra_courses ?? []).map(String).includes(String(c.id))).map((c) => String(c.id)));
+  for (const c of s.subjects.filter((c) => mine.has(String(c.id)))) {
     const a = el("a", "");
     a.className = "row";
     a.href = "subjects.html?s=" + c.id;
