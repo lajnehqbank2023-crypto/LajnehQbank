@@ -1,20 +1,20 @@
-// Light / dark mode: follows the device until the student chooses
+// Light / dark mode: dark until the student chooses
 const root = document.documentElement;
 let saved;
-try { saved = localStorage.getItem("theme"); } catch {}
-root.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-const toggle = document.createElement("button");
-toggle.type = "button";
-toggle.className = "theme";
-toggle.setAttribute("aria-label", "Switch light or dark mode");
-const icon = () => (toggle.textContent = root.dataset.theme === "dark" ? "☀️" : "🌙");
-toggle.onclick = () => {
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  try { localStorage.setItem("theme", root.dataset.theme); } catch {}
-  icon();
+try { saved = localStorage.getItem("lajneh-theme") || localStorage.getItem("theme"); } catch {}
+const toggle = Object.assign(document.createElement("button"), { type: "button", className: "theme-toggle" });
+const apply = (theme) => {
+  root.dataset.theme = theme;
+  const light = theme === "light";
+  toggle.textContent = light ? "☾ Dark" : "☀ Light";
+  toggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
 };
-icon();
-document.querySelector("nav span, aside")?.append(toggle);
+toggle.onclick = () => {
+  apply(root.dataset.theme === "dark" ? "light" : "dark");
+  try { localStorage.setItem("lajneh-theme", root.dataset.theme); } catch {}
+};
+apply(saved === "light" ? "light" : "dark");
+document.querySelector("#auth")?.before(toggle, " ");
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
