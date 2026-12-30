@@ -58,7 +58,7 @@ const say = (text) => ($("msg").textContent = text);
       action.className = "go";
       body.append(el("strong", s.name), info, action);
       b.append(cover, ring, body);
-      cards.set(s.id, { ring, info });
+      cards.set(s.id, { ring, info, button: b });
       $("subjects").append(b);
     }
     // Share of each course's questions that this student has answered
@@ -73,29 +73,110 @@ const say = (text) => ($("msg").textContent = text);
         card.info.textContent = done + " of " + total + " solved";
       }
     };
+    const mine = await myCourses(data, cards);
     // Show either the subjects list or one subject's questions, based on the address
     const show = () => {
       const id = new URLSearchParams(location.search).get("s");
       const subject = data.find((s) => String(s.id) === id);
       $("subjects").hidden = !!subject;
+      mine.bar.hidden = !!subject;
       document.querySelector("main h1").hidden = !!subject;
       $("questions").replaceChildren();
       latest = null;
       if (subject) showQuestions(subject);
       else {
-        say(data.length ? "Choose a course." : "No courses yet.");
+        mine.apply();
         progress();
       }
       scrollTo(0, 0);
     };
     const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
     window.showCourses = () => go("");
-    window.courseList = data;
     window.openCourse = (id) => go("?s=" + id);
     addEventListener("popstate", show);
     show();
   }
 })();
+
+// "My courses": the student's own year, plus any courses they add by hand.
+// The choice is saved on their account, so it follows them to any device.
+async function myCourses(data, cards) {
+  const years = { "year-1": "First year", "year-2": "Second year", "year-3": "Third year", minor: "Minor", major: "Major" };
+  const [{ data: auth }, { data: list, error }, { data: admin }] = await Promise.all([
+    db.auth.getUser(), db.rpc("home_courses"), db.rpc("is_admin"),
+  ]);
+  const levels = new Map((list ?? []).map((c) => [String(c.id), c.level]));
+  const meta = auth?.user?.user_metadata ?? {};
+  let year = meta.year in years ? meta.year : "";
+  let extra = new Set((meta.extra_courses ?? []).map(String));
+  // Admins see everything; if the years can't be loaded, don't hide anything
+  const showAll = !!admin || !!error || !list?.length;
+
+  const ofYear = (s) => levels.get(String(s.id)) === year;
+  const visible = (s) => showAll || ofYear(s) || extra.has(String(s.id));
+
+  const bar = Object.assign(el("div", ""), { className: "my-bar" });
+  const select = Object.assign(el("select", ""), { ariaLabel: "My year" });
+  select.append(new Option("Choose your year", ""), ...Object.entries(years).map(([v, n]) => new Option(n, v)));
+  select.value = year;
+  const add = Object.assign(el("button", "+ Add course"), { type: "button", className: "add-course" });
+  const dialog = Object.assign(el("dialog", ""), { className: "add-dialog" });
+  bar.append(select, add);
+  if (!showAll) $("subjects").before(bar);
+  document.body.append(dialog);
+
+  const apply = () => {
+    let count = 0;
+    for (const s of data) {
+      const show = visible(s);
+      cards.get(s.id).button.hidden = !show;
+      if (show) count++;
+    }
+    window.courseList = data.filter(visible);
+    say(!data.length ? "No courses yet."
+      : !showAll && !year ? "Choose your year to see your courses."
+      : count ? "Choose a course." : "No courses for your year yet. Use “Add course”.");
+  };
+
+  const save = async (nextYear, nextExtra) => {
+    const { error } = await db.auth.updateUser({ data: { year: nextYear, extra_courses: [...nextExtra] } });
+    if (error) {
+      select.value = year;
+      say("Couldn't save your choice. Try again.");
+      return false;
+    }
+    year = nextYear;
+    extra = nextExtra;
+    apply();
+    return true;
+  };
+
+  const fill = () => {
+    const others = data.filter((s) => !ofYear(s));
+    const rows = others.map((s) => {
+      const id = String(s.id), added = extra.has(id);
+      const button = Object.assign(el("button", added ? "Remove" : "Add"), { type: "button" });
+      button.onclick = async () => {
+        button.disabled = true;
+        const next = new Set(extra);
+        added ? next.delete(id) : next.add(id);
+        if (await save(year, next)) fill();
+        else button.disabled = false;
+      };
+      const row = el("div", "");
+      const level = years[levels.get(id)];
+      row.append(el("span", level ? s.name + " (" + level + ")" : s.name), button);
+      return row;
+    });
+    const close = Object.assign(el("button", "Done"), { type: "button", className: "done" });
+    close.onclick = () => dialog.close();
+    dialog.replaceChildren(el("h3", "Add a course"), ...(rows.length ? rows : [el("p", "No other courses.")]), close);
+  };
+
+  select.onchange = () => save(select.value, extra);
+  add.onclick = () => { fill(); dialog.showModal(); };
+  return { bar, apply };
+}
 
 let latest;
 async function showQuestions(subject) {
