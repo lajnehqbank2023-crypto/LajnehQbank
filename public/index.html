@@ -10,12 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <nav>
   <a href="index.html" aria-label="Home"><img class="logo" src="logo.png" alt="Lajneh logo"></a>
-  <span><a href="index.html" aria-current="page">Home</a><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light</button><a href="login.html" id="auth">Log in</a></span>
+  <span><a href="index.html" aria-current="page">Home</a><a href="login.html" id="auth">Log in</a></span>
 </nav>
 <main class="home">
   <section class="wrap intro">
@@ -66,29 +66,8 @@
   </section>
 </main>
 <footer>© Lajneh · Academic Team · Medicine and Surgery Committee, Mu’tah University</footer>
-<script>
-(() => {
-  const root = document.documentElement;
-  const toggle = document.getElementById("themeToggle");
-  const saved = localStorage.getItem("lajneh-theme");
-  const initial = saved === "light" || saved === "dark" ? saved : "dark";
-  const apply = (theme) => {
-    root.dataset.theme = theme;
-    const light = theme === "light";
-    toggle.textContent = light ? "☾ Dark" : "☀ Light";
-    toggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
-    document.querySelector('meta[name="theme-color"]').content = light ? "#f3f8fb" : "#081b2b";
-  };
-  apply(initial);
-  toggle.addEventListener("click", () => {
-    const next = root.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.setItem("lajneh-theme", next);
-    apply(next);
-  });
-})();
-</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="app.js?v=8"></script>
 <script>
 (async () => {
   const { data, error } = await db.rpc("home_courses");
