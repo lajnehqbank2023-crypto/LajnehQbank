@@ -196,3 +196,9 @@ nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:va
 .add-dialog::backdrop{background:#0009}
 .add-dialog div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .add-dialog .done{margin-top:16px}
+
+/* الأدمن: دورات كل سنة */
+.year-courses{margin:32px auto;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.year-courses select{width:auto}
+.year-courses label{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.year-courses input{width:18px;height:18px;margin:0}
