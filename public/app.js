@@ -118,7 +118,9 @@ async function myCourses(data, cards) {
   select.value = year;
   const add = Object.assign(el("button", "+ Add course"), { type: "button", className: "add-course" });
   const dialog = Object.assign(el("dialog", ""), { className: "add-dialog" });
-  bar.append(select, add);
+  // The year comes from sign-up; only accounts without one are asked for it
+  if (year) bar.append(add);
+  else bar.append(select, add);
   if (!showAll) $("subjects").before(bar);
   document.body.append(dialog);
 
