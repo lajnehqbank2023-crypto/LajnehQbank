@@ -202,3 +202,4 @@ nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:va
 .year-courses select{width:auto}
 .year-courses label{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .year-courses input{width:18px;height:18px;margin:0}
+.my-bar .add-course{margin-inline-start:auto}
