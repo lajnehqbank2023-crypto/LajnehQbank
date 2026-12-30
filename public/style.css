@@ -180,3 +180,9 @@ html[data-theme="light"] .student .hero-orbit span{background:#087f8317;color:#0
 html[data-theme="light"] .student .week .hit{background:#e6f6f4;border-color:#a9d9d1;color:#087f83}
 @media(max-width:850px){.student .app{grid-template-columns:1fr;gap:16px;margin-top:16px}.student aside{position:static;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px}.student aside img{width:70px;height:45px;object-fit:contain;margin:0 8px 0 0}.student aside a{white-space:nowrap;margin:0;padding:9px 12px}.student .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.student .app{padding:0 16px}.student .hero{align-items:flex-start}.student .hero-orbit{width:76px;height:76px;flex-basis:76px;border-radius:22px}.student .hero-orbit span{width:48px;height:48px;border-radius:15px;font-size:1.45rem}.student .grid{gap:10px}.student .box{padding:15px}.student .box b{font-size:1.55rem}.student .week{gap:5px}.student .week span{padding:7px 9px}}
+
+/* مربعات روابط الشريط العلوي (بنفس شكل زر الوضع الليلي) */
+nav span a,nav #auth{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:.88rem;font-weight:600;white-space:nowrap}
+nav .theme-toggle{box-sizing:border-box;min-height:40px}
+nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:var(--cyan)}
+@media(max-width:600px){nav{padding:0 12px}nav span{gap:6px}nav span a,nav #auth,nav .theme-toggle{min-height:36px;padding:6px 9px;font-size:.76rem}}
