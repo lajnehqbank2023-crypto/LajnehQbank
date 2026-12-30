@@ -186,3 +186,13 @@ nav span a,nav #auth{display:inline-flex;align-items:center;justify-content:cent
 nav .theme-toggle{box-sizing:border-box;min-height:40px}
 nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:var(--cyan)}
 @media(max-width:600px){nav{padding:0 12px}nav span{gap:6px}nav span a,nav #auth,nav .theme-toggle{min-height:36px;padding:6px 9px;font-size:.76rem}}
+
+/* دوراتي: اختيار السنة وإضافة دورة */
+[hidden]{display:none!important}
+.my-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.my-bar select,.add-course,.add-dialog button{width:auto;margin:0;border:1px solid var(--line);border-radius:12px;padding:8px 14px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
+.add-course:hover,.add-dialog button:hover{border-color:var(--cyan)}
+.add-dialog{width:min(440px,92vw);max-height:80vh;overflow:auto;border:1px solid var(--line);border-radius:18px;padding:20px;background:var(--panel);color:var(--ink)}
+.add-dialog::backdrop{background:#0009}
+.add-dialog div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.add-dialog .done{margin-top:16px}
