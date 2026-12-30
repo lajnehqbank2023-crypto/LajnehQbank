@@ -98,26 +98,23 @@ const say = (text) => ($("msg").textContent = text);
   }
 })();
 
-// "My courses": the student's own year, plus any courses they add by hand.
-// The choice is saved on their account, so it follows them to any device.
-async function myCourses(data, cards) {
-  const years = { "year-1": "First year", "year-2": "Second year", "year-3": "Third year", minor: "Minor", major: "Major" };
-  const [{ data: auth }, { data: list, error }, { data: admin }] = await Promise.all([
-    db.auth.getUser(), db.rpc("home_courses"), db.rpc("is_admin"),
-  ]);
-  const levels = new Map((list ?? []).map((c) => [String(c.id), c.level]));
-  const meta = auth?.user?.user_metadata ?? {};
-  let year = meta.year in years ? meta.year : "";
-  let extra = new Set((meta.extra_courses ?? []).map(String));
-  // Admins see everything; if the years can't be loaded, don't hide anything
-  const showAll = !!admin || !!error || !list?.length;
+// "My courses": the courses the admin chose for the student's year, plus any added by hand.
+const YEARS = [1, 2, 3, 4, 5, 6];
 
-  const ofYear = (s) => levels.get(String(s.id)) === year;
+async function myCourses(data, cards) {
+  const [{ data: auth }, { data: admin }] = await Promise.all([db.auth.getUser(), db.rpc("is_admin")]);
+  const meta = auth?.user?.user_metadata ?? {};
+  let year = YEARS.includes(Number(meta.year)) ? String(meta.year) : "";
+  let extra = new Set((meta.extra_courses ?? []).map(String));
+  // Admins see everything; until the admin assigns any course to a year, don't hide anything
+  const showAll = !!admin || !data.some((s) => s.study_years?.length);
+
+  const ofYear = (s) => !!s.study_years?.includes(Number(year));
   const visible = (s) => showAll || ofYear(s) || extra.has(String(s.id));
 
   const bar = Object.assign(el("div", ""), { className: "my-bar" });
   const select = Object.assign(el("select", ""), { ariaLabel: "My year" });
-  select.append(new Option("Choose your year", ""), ...Object.entries(years).map(([v, n]) => new Option(n, v)));
+  select.append(new Option("Choose your year", ""), ...YEARS.map((y) => new Option("Year " + y, y)));
   select.value = year;
   const add = Object.assign(el("button", "+ Add course"), { type: "button", className: "add-course" });
   const dialog = Object.assign(el("dialog", ""), { className: "add-dialog" });
@@ -164,8 +161,7 @@ async function myCourses(data, cards) {
         else button.disabled = false;
       };
       const row = el("div", "");
-      const level = years[levels.get(id)];
-      row.append(el("span", level ? s.name + " (" + level + ")" : s.name), button);
+      row.append(el("span", s.name), button);
       return row;
     });
     const close = Object.assign(el("button", "Done"), { type: "button", className: "done" });
@@ -177,6 +173,48 @@ async function myCourses(data, cards) {
   add.onclick = () => { fill(); dialog.showModal(); };
   return { bar, apply };
 }
+
+// Admin page: choose which courses each year sees
+(async () => {
+  if (!/\/admin(\.html)?$/.test(location.pathname)) return;
+  const { data: admin } = await db.rpc("is_admin");
+  if (!admin) return;
+  const { data, error } = await db.from("subjects").select("*").order("name");
+  const panel = Object.assign(el("section", ""), { className: "year-courses" });
+  const select = Object.assign(el("select", ""), { ariaLabel: "Year" });
+  select.append(...YEARS.map((y) => new Option("Year " + y, y)));
+  const list = el("div", "");
+  const status = Object.assign(el("p", ""), { role: "status" });
+  panel.append(el("h2", "Courses by year"), select, list, status);
+  (document.querySelector("main") ?? document.body).append(panel);
+  if (error) return (status.textContent = "Couldn't load courses. Refresh to try again.");
+
+  const draw = () => {
+    const year = Number(select.value);
+    status.textContent = "";
+    list.replaceChildren(...data.map((s) => {
+      const box = Object.assign(el("input", ""), { type: "checkbox", checked: !!s.study_years?.includes(year) });
+      box.onchange = async () => {
+        box.disabled = select.disabled = true;
+        const next = YEARS.filter((y) => (y === year ? box.checked : s.study_years?.includes(y)));
+        const saved = await db.from("subjects").update({ study_years: next }).eq("id", s.id).select("id");
+        if (saved.error || !saved.data?.length) {
+          box.checked = !box.checked;
+          status.textContent = "Couldn't save. Check that the SQL setup was run.";
+        } else {
+          s.study_years = next;
+          status.textContent = "Saved.";
+        }
+        box.disabled = select.disabled = false;
+      };
+      const row = el("label", "");
+      row.append(box, el("span", s.name));
+      return row;
+    }));
+  };
+  select.onchange = draw;
+  draw();
+})();
 
 let latest;
 async function showQuestions(subject) {
