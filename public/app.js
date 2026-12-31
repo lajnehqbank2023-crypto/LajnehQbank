@@ -1,5 +1,6 @@
 // Light / dark mode: dark until the student chooses
 const root = document.documentElement;
+try { root.dataset.font = localStorage.getItem("lajneh-font") || "medium"; } catch {}
 let saved;
 try { saved = localStorage.getItem("lajneh-theme") || localStorage.getItem("theme"); } catch {}
 const toggle = Object.assign(document.createElement("button"), { type: "button", className: "theme-toggle" });
