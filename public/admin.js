@@ -222,17 +222,27 @@ async function importFile(file) {
   return { id: target.id, text: `${file.name}: ${fresh.length} added, ${list.length - fresh.length} skipped, ${fresh.filter(hiddenFromStudents).length} hidden` };
 }
 
-$("files").onchange = async (e) => {
-  const report = [];
+async function runImport(sources) {
+  const report = [], failed = [];
   let last;
-  e.target.disabled = true; say("Importing…");
-  for (const file of e.target.files) {
-    try { const r = await importFile(file); last = r.id; report.push(r.text); }
-    catch (error) { report.push(file.name + " not imported: " + error.message); }
+  $("files").disabled = $("importText").disabled = true;
+  $("report").textContent = "Importing…";
+  for (const source of sources) {
+    try { const r = await importFile(source); last = r.id; report.push(r.text); }
+    catch (error) { failed.push(source.name); report.push(source.name + " not imported: " + error.message); }
   }
-  e.target.value = ""; e.target.disabled = false; $("importExam").value = "";
-  await loadCourses(last);
+  $("files").disabled = $("importText").disabled = false;
+  if (last) { $("importExam").value = ""; await loadCourses(last); }
+  $("report").textContent = report.join(" · ");
   say(report.join(" · "));
+  return !failed.length;
+}
+$("files").onchange = async (e) => { await runImport([...e.target.files]); e.target.value = ""; };
+$("importText").onclick = async () => {
+  // Accept text copied with ```json fences around it
+  const text = $("jsonText").value.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  if (!text) return ($("report").textContent = "Paste the JSON text first.");
+  if (await runImport([{ name: "Pasted text", text: async () => text }])) $("jsonText").value = "";
 };
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
 const filter = () => { page = 0; draw(); };
@@ -359,34 +369,42 @@ async function analytics() {
     return line;
   }));
 }
-// Courses by year: one row per course, one column per year
+// Courses by year: pick a year, then add or remove its courses
+let year = 1;
+const inYear = (c, y) => !!c.study_years?.includes(y);
 function drawYears() {
-  const head = el("tr", "");
-  head.append(el("th", "Course"), ...YEARS.map((y) => el("th", "Year " + y)));
-  $("yearHead").replaceChildren(head);
+  $("yearTabs").replaceChildren(...YEARS.map((y) => {
+    const b = el("button", "Year " + y);
+    b.type = "button";
+    b.append(el("small", courses.filter((c) => inYear(c, y)).length));
+    b.setAttribute("aria-pressed", y === year);
+    b.onclick = () => { year = y; $("yearStatus").textContent = ""; drawYears(); };
+    return b;
+  }));
   const text = $("yearSearch").value.trim().toLowerCase();
   const found = courses.filter((c) => c.name.toLowerCase().includes(text));
-  $("yearStatus").textContent = found.length ? "" : courses.length ? "No courses match." : "No courses yet. Add one under Courses and questions.";
-  $("yearRows").replaceChildren(...found.map((c) => {
-    const row = el("tr", "");
-    row.append(el("th", c.name), ...YEARS.map((y) => {
-      const box = Object.assign(el("input", ""), { type: "checkbox", checked: !!c.study_years?.includes(y), ariaLabel: c.name + ", year " + y });
-      box.onchange = async () => {
-        const boxes = row.querySelectorAll("input");
-        boxes.forEach((b) => (b.disabled = true));
-        const next = YEARS.filter((n, i) => boxes[i].checked);
-        const { data, error } = await db.from("subjects").update({ study_years: next }).eq("id", c.id).select("id");
-        if (error || !data?.length) box.checked = !box.checked;
-        else c.study_years = next;
-        $("yearStatus").textContent = error || !data?.length ? "Couldn't save " + c.name + ". " + (error?.message ?? "No permission to change it.") : "Saved: " + c.name;
-        boxes.forEach((b) => (b.disabled = false));
-      };
-      const cell = el("td", ""), label = el("label", "");
-      label.append(box); cell.append(label);
-      return cell;
-    }));
-    return row;
-  }));
+  $("inTitle").textContent = "Courses in year " + year;
+  for (const [id, added] of [["inYear", true], ["outYear", false]]) {
+    const list = found.filter((c) => inYear(c, year) === added).map((c) => {
+      const row = el("div", ""), button = el("button", added ? "Remove" : "Add");
+      row.className = "row";
+      button.type = "button"; button.className = added ? "btn alt" : "btn";
+      button.setAttribute("aria-label", button.textContent + " " + c.name);
+      button.onclick = () => setYear(c, !added, button);
+      row.append(el("span", c.name), button);
+      return row;
+    });
+    $(id).replaceChildren(...(list.length ? list : [el("p", text ? "No courses match." : added ? "No courses yet. Add them from the list below." : "Every course is in this year.")]));
+  }
+}
+async function setYear(c, add, button) {
+  const y = year;
+  document.querySelectorAll("#years .row button").forEach((b) => (b.disabled = true));
+  const next = YEARS.filter((n) => (n === y ? add : inYear(c, n)));
+  const { data, error } = await db.from("subjects").update({ study_years: next }).eq("id", c.id).select("id");
+  if (!error && data?.length) c.study_years = next;
+  $("yearStatus").textContent = error || !data?.length ? "Couldn't save " + c.name + ". " + (error?.message ?? "No permission to change it.") : (add ? "Added " : "Removed ") + c.name;
+  drawYears();
 }
 $("yearSearch").oninput = drawYears;
 const section = (name) => {
