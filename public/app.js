@@ -371,7 +371,27 @@ async function showQuestions(subject) {
     });
     // Questions without topics stay in while every box is ticked
     const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)) && (state.mode !== "exam" || q.choices?.length));
+    // صندوق فيه مربع لكل سؤال، والضغط على المربع يفتح السؤال
+    const squares = make("div", "qgrid");
+    const squaresTitle = el("h3", "");
+    const squaresBox = make("section", "part qbox", squaresTitle, squares,
+      el("small", "Green: correct. Red: wrong. Tap a number to open that question."));
+    const openAt = (n) => {
+      const list = pool();
+      if (state.mode !== "browse") return run(list, state.mode === "study", n);
+      read(list);
+      content.querySelectorAll(".card")[n]?.scrollIntoView();
+    };
+    const drawSquares = (list) => {
+      squaresTitle.textContent = "Questions · " + list.length;
+      squares.replaceChildren(...list.map((q, n) => {
+        const b = button(last.has(q.id) ? (last.get(q.id) ? "right" : "wrong") : "", String(n + 1), () => openAt(n));
+        b.setAttribute("aria-label", "Question " + (n + 1));
+        return b;
+      }));
+    };
     const update = () => {
+      drawSquares(pool());
       examCards.forEach((c) => c.setAttribute("aria-pressed", c.value ? picked.has(c.value) : !picked.size));
       for (const r of rows) {
         r.row.hidden = !all.some((q) => q.topic === r.name && inExam(q));
@@ -390,6 +410,7 @@ async function showQuestions(subject) {
 
     content.replaceChildren(make("div", "card setup",
       el("h2", "Build your test"), make("p", "coursename", subject.name),
+      squaresBox,
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
       ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
@@ -437,7 +458,7 @@ async function showQuestions(subject) {
     : el("p", "Answer: " + q.answer);
 
   // One question at a time, with the question boxes beside it (study and exam modes)
-  function run(list, study) {
+  function run(list, study, first = 0) {
     let i = 0, sending = false;
     const picks = new Map(), flags = new Set(), results = new Map();
     const done = (q) => (study ? results.has(q) : picks.has(q));
@@ -522,7 +543,7 @@ async function showQuestions(subject) {
           ...stem(q), answerList(q, picks.get(q)), ...explain(q))));
       scrollTo(0, 0);
     }
-    go(0);
+    go(first);
   }
   const exam = (list) => run(list, false);
   const play = (list) => run(list, true);
