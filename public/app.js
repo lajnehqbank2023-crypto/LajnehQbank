@@ -499,16 +499,18 @@ async function showQuestions(subject) {
 const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.facebook.com/medicine.surgery.mutah", YouTube: "https://www.youtube.com/@medicinesurgerymutah", Instagram: "", Telegram: "" };
 (() => {
   const style = el("style", `
-.site-footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
-.site-footer .in{max-width:1160px;margin:auto;padding:36px 24px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:28px}
-.site-footer img{width:64px;height:64px;object-fit:contain}
-.site-footer p{margin:10px 0 0;color:var(--muted);font-size:.92rem}
-.site-footer h2{margin:0 0 10px;font-size:1rem}
-.site-footer ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px}
+footer.site-footer{margin:32px 0 0;padding:0;text-align:start;line-height:1.6;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.site-footer .in,.site-footer .copy{max-width:1160px;margin:0 auto;padding-inline:24px;box-sizing:border-box}
+.site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;padding-block:24px}
+.site-footer .about{display:flex;gap:12px;align-items:flex-start}
+.site-footer img{width:44px;height:44px;flex:none;object-fit:contain}
+.site-footer p{margin:0;max-width:22rem}
+.site-footer h2{margin:0 0 8px;padding:0;font-size:.95rem;line-height:1.6;text-align:start;color:var(--ink)}
+.site-footer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;justify-items:start}
 .site-footer a{color:var(--muted);text-decoration:none}
 .site-footer a[href]:hover{color:var(--cyan)}
-.site-footer .social a{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:5px 12px}
-.site-footer .copy{margin:0;padding:14px 24px;border-top:1px solid var(--line);text-align:center}`);
+.site-footer .copy{padding-block:12px;border-top:1px solid var(--line);max-width:1160px;font-size:.82rem}
+@media(max-width:640px){.site-footer .in{grid-template-columns:1fr 1fr;gap:20px 16px}.site-footer .about{grid-column:1/-1}}`);
   const list = (title, links, cls) => {
     const column = el("div", ""), ul = Object.assign(el("ul", ""), { className: cls });
     ul.append(...links.map(([text, href]) => {
@@ -521,7 +523,7 @@ const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.face
     column.append(el("h2", title), ul);
     return column;
   };
-  const about = el("div", "");
+  const about = Object.assign(el("div", ""), { className: "about" });
   about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
     el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."));
   const inner = Object.assign(el("div", ""), { className: "in" });
