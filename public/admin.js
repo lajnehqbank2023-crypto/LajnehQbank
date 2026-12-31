@@ -90,7 +90,7 @@ function card(q) {
   const show = () => {
     const exam = q.exam && EXAMS.find(([v]) => v === q.exam)?.[1];
     const tags = node("div", "tags");
-    tags.append(...[hiddenFromStudents(q) && "⚠️ Hidden", exam, q.topic || "General", q.years?.length && "Past years: " + q.years.join(", ")].filter(Boolean).map((t) => node("span", "pill", t)));
+    tags.append(...[hiddenFromStudents(q) && "Hidden", exam, q.topic || "General", q.years?.length && "Past years: " + q.years.join(", ")].filter(Boolean).map((t) => node("span", "pill", t)));
     const list = node("div", "choices");
     list.append(...q.choices.map((c, i) => {
       const item = node("div", c === q.answer ? "choice right" : "choice");
