@@ -317,7 +317,3 @@ html[data-font="large"] body{zoom:1.12}
 #subjects>button:hover{border-color:var(--cyan);transform:translateY(-3px)}
 #subjects>button[hidden],#subjects>button.off{display:none}
 #subjects .body strong{font-size:1.1rem}
-
-/* ---------- صندوق مربعات الأسئلة ---------- */
-.setup .qbox{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(128,138,148,.14)}
-.qbox .qgrid{margin-bottom:8px}
