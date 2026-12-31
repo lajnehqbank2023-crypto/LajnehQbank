@@ -236,7 +236,7 @@ async function myCourses(data, cards) {
   const list = el("div", "");
   const status = Object.assign(el("p", ""), { role: "status" });
   panel.append(el("h2", "Courses by year"), select, list, status);
-  ($("content") ?? document.body).append(panel);
+  ($("years") ?? document.body).append(panel);
   if (error) return (status.textContent = "Couldn't load courses. Refresh to try again.");
 
   const draw = () => {
