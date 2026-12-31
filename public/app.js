@@ -499,18 +499,19 @@ async function showQuestions(subject) {
 const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.facebook.com/medicine.surgery.mutah", YouTube: "https://www.youtube.com/@medicinesurgerymutah", Instagram: "", Telegram: "" };
 (() => {
   const style = el("style", `
-footer.site-footer{margin:32px 0 0;padding:0;text-align:start;line-height:1.6;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
-.site-footer .in,.site-footer .copy{max-width:1160px;margin:0 auto;padding-inline:24px;box-sizing:border-box}
-.site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;padding-block:24px}
-.site-footer .about{display:flex;gap:12px;align-items:flex-start}
-.site-footer img{width:44px;height:44px;flex:none;object-fit:contain}
-.site-footer p{margin:0;max-width:22rem}
-.site-footer h2{margin:0 0 8px;padding:0;font-size:.95rem;line-height:1.6;text-align:start;color:var(--ink)}
-.site-footer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;justify-items:start}
-.site-footer a{color:var(--muted);text-decoration:none}
+footer.site-footer{margin:32px 0 0;padding:28px 20px 14px;text-align:center;line-height:1.6;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.site-footer .in{display:flex;flex-direction:column;align-items:center;gap:18px}
+.site-footer .about{display:flex;flex-direction:column;align-items:center;gap:10px}
+.site-footer img{width:60px;height:60px;object-fit:contain}
+.site-footer p{margin:0;max-width:26rem}
+.site-footer .about p{color:var(--ink);font-weight:700;font-size:1rem;text-wrap:balance}
+.site-footer h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.site-footer ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px}
+.site-footer a{color:var(--muted);text-decoration:none;font-weight:500}
 .site-footer a[href]:hover{color:var(--cyan)}
-.site-footer .copy{padding-block:12px;border-top:1px solid var(--line);max-width:1160px;font-size:.82rem}
-@media(max-width:640px){.site-footer .in{grid-template-columns:1fr 1fr;gap:20px 16px}.site-footer .about{grid-column:1/-1}}`);
+.site-footer .social{gap:10px}
+.site-footer .social a{display:block;min-width:6.5rem;padding:6px 14px;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+.site-footer .copy{max-width:1160px;margin:20px auto 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8rem}`);
   const list = (title, links, cls) => {
     const column = el("div", ""), ul = Object.assign(el("ul", ""), { className: cls });
     ul.append(...links.map(([text, href]) => {
