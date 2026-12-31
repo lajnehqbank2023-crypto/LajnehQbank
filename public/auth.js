@@ -1,7 +1,28 @@
 const show = (id) => { for (const f of document.querySelectorAll(".auth form")) f.hidden = f.id !== id; say(""); };
 document.querySelectorAll("[data-show]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); show(a.dataset.show); }));
 const here = location.origin + location.pathname;
-if (new URLSearchParams(location.search).has("reset")) show("new");
+const params = new URLSearchParams(location.search);
+// A used or expired email link comes back with the error in the address
+const linkFailed = /[#&?]error(_code)?=/.test(location.hash + location.search);
+
+// Success screen: a check mark, the message, and a way back to a clean login
+function done(title) {
+  show("");
+  const box = Object.assign(document.createElement("div"), { id: "done", dir: "rtl", lang: "ar" });
+  const button = Object.assign(el("button", "تسجيل الدخول"), { type: "button", className: "btn", onclick: () => location.replace("login.html") });
+  box.append(el("span", "✓"), el("h1", title), el("p", "ارجع سجّل دخولك."), button);
+  box.setAttribute("role", "status");
+  document.querySelector("main.auth").append(box);
+  document.body.classList.add("finished");
+}
+
+if (linkFailed) say("This link is invalid or has expired. Request a new one, or try logging in.");
+else if (params.has("reset")) show("new");
+else if (params.has("confirmed")) {
+  show("");
+  // Wait for the email link to be processed, then sign out so the student logs in themselves
+  db.auth.getSession().then(() => db.auth.signOut()).finally(() => done("تم إنشاء حسابك بنجاح"));
+}
 
 // Accepts 07XXXXXXXX, +9627XXXXXXXX, 009627XXXXXXXX and Arabic digits
 const cleanPhone = (v) => {
@@ -35,7 +56,7 @@ handle("in", async ({ phone, password }) => {
 });
 
 handle("up", async ({ email, password, full_name, year, phone }) => {
-  const { error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: here, data: { full_name, year, phone } } });
+  const { error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: here + "?confirmed=1", data: { full_name, year, phone } } });
   if (error) return say(/database/i.test(error.message) ? "This mobile number may already be registered." : error.message);
   say("Check your email to confirm your account, then log in.");
 });
@@ -48,5 +69,7 @@ handle("forgot", async ({ email }) => {
 handle("new", async ({ password }) => {
   const { error } = await db.auth.updateUser({ password });
   if (error) return say("Couldn't save the password. Request a new reset link.");
-  location.href = "dashboard.html";
+  await db.auth.signOut();
+  history.replaceState(null, "", location.pathname);
+  done("تم تغيير كلمة المرور بنجاح");
 });
