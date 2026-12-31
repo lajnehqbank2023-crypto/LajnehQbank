@@ -43,3 +43,8 @@ body .adm .btn.danger{color:#d64545}.adm .back{margin-bottom:1rem!important}
 .adm #msg{position:fixed;bottom:1rem;inset-inline:1rem;max-width:30rem;margin:auto;z-index:40;background:var(--panel);border:1px solid var(--cyan);border-radius:10px;padding:.5rem 1rem}
 .adm #msg:empty{display:none}
 @media(max-width:760px){body:has(>main.adm)>nav{height:68px}.adm .top{top:68px}.adm .toolbar>select{flex-basis:100%}}
+.adm .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.4rem;margin-bottom:.8rem}
+.adm .seg button{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.55rem .8rem;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.adm .seg button[aria-pressed=true]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}.adm .seg small{color:var(--muted)}
+.adm .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.5rem 0;border-top:1px solid var(--line)}
+.adm .row span{min-width:0;overflow-wrap:anywhere}.adm .row .btn{flex:none;min-width:6rem;justify-content:center}
