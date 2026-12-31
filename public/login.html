@@ -1,6 +1,25 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Login | Question Bank</title><link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12"></head><body>
+<title>Login | Question Bank</title><link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12"><style>
+body main.narrow.auth{display:block;width:100%;max-width:400px;min-height:0;margin:40px auto;padding:0 20px;border:0;background:none;box-shadow:none;text-align:start}
+body main.auth>img{display:block;width:72px;height:72px;object-fit:contain;margin:0 auto 20px}
+body main.auth form{margin:0;padding:28px 24px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:none}
+body main.auth form[hidden]{display:none}
+body main.auth h1{font-size:1.4rem;line-height:1.4;letter-spacing:0;margin:0 0 20px;text-align:center}
+body main.auth label{display:block;margin:0 0 14px;font-size:.95rem}
+body main.auth :is(input,select){display:block;width:100%;height:48px;margin:6px 0 0;padding:0 14px;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px}
+body main.auth :is(input,select):focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+/* saved account filled in by the browser: keep the page font and size before the first tap */
+body main.auth input:-webkit-autofill,body main.auth input:-webkit-autofill::first-line{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:16px}
+body main.auth .btn{display:flex;width:100%;height:48px;margin:20px 0 0;border-radius:10px;box-shadow:none;transform:none}
+body main.auth .btn[aria-busy=true]{font-size:0;opacity:.8;cursor:progress}
+body main.auth .btn[aria-busy=true]::before{content:attr(data-label);font-size:1rem}
+body main.auth .btn[aria-busy=true]::after{content:"";width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+body main.auth form p{margin:16px 0 0;text-align:center;font-size:.92rem;color:var(--muted)}
+body main.auth #msg{text-align:center}
+body main.auth #msg.quiet{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style></head><body>
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth" aria-current="page">Login</a></span></nav>
 <main class="narrow auth"><img src="logo.png" alt="لجنة الطب والجراحة">
 <form id="in"><h1>Login</h1><label>Mobile number<input type="tel" name="phone" required placeholder="07XXXXXXXX" autocomplete="tel"></label><label>Password<input type="password" name="password" required minlength="8" autocomplete="current-password"></label><button class="btn">Login</button>
@@ -12,4 +31,17 @@
 <form id="new" hidden><h1>New password</h1><label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn">Save password</button></form>
 <p id="msg" role="status"></p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js?v=11"></script><script src="auth.js"></script></body></html>
+<script src="config.js"></script><script src="app.js?v=14"></script><script>
+// Turns the "Please wait" text into a spinner beside the button's own label
+(() => {
+  const main = document.querySelector("main.auth"), msg = document.getElementById("msg");
+  const buttons = [...main.querySelectorAll("form .btn")];
+  buttons.forEach((b) => (b.dataset.label = b.textContent));
+  const waiting = (n) => /please wait/i.test(n.textContent);
+  new MutationObserver(() => {
+    const busy = waiting(msg);
+    msg.classList.toggle("quiet", busy);
+    buttons.forEach((b) => b.setAttribute("aria-busy", waiting(b) || (busy && !b.closest("form").hidden)));
+  }).observe(main, { subtree: true, childList: true, characterData: true });
+})();
+</script><script src="auth.js"></script></body></html>
