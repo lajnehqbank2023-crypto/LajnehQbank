@@ -36,3 +36,16 @@ body .adm{max-width:74rem;margin:auto;padding:1rem;text-align:start}
 @media(prefers-reduced-motion:reduce){.adm *{transition:none!important}}
 .adm .pager{justify-content:center}.adm .btn:disabled{opacity:.4;cursor:default;transform:none}
 #health .btn{font-size:.85rem;padding:.4rem .8rem}
+.adm .head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:.9rem}.adm .head h2{margin:0;margin-inline-end:auto;font-size:1.5rem}.adm a.btn{text-decoration:none}
+.adm .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.75rem}
+.adm .pill{background:#00adef1f;border-radius:99px;padding:.1rem .8rem;font-size:.85rem}.adm .tags{display:flex;flex-wrap:wrap;gap:.4rem}
+.adm .stem{background:#00adef12;border-radius:14px;padding:1rem 1.2rem;font-weight:700;white-space:pre-wrap}
+.adm .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.75rem;margin-bottom:.9rem}
+.adm .choice{display:flex;align-items:center;gap:.8rem;border:1px solid var(--line);border-radius:14px;padding:.75rem 1rem}
+.adm .choice b{display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--line)}
+.adm .choice.right,.adm .choice:has(:checked){border-color:#159060;background:#1590601f}
+.adm .choice.right b,.adm .choice :checked+b{background:#159060;color:#fff}
+.adm .choice label{position:relative;cursor:pointer;margin:0}.adm .choice input[type=radio]{position:absolute;opacity:0;width:1px;margin:0}
+.adm .choice :focus-visible+b{outline:3px solid var(--sky)}.adm .choice.edit input:not([type=radio]){margin:0}
+.adm fieldset{border:0;padding:0;margin:0 0 .9rem;min-width:0}.adm .qpic{max-width:100%;max-height:20rem;margin-bottom:.9rem}
+.adm .why{margin-bottom:.9rem}.adm .why p{white-space:pre-wrap}.adm .danger{color:#d64545}
