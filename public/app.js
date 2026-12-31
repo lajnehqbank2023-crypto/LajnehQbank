@@ -493,3 +493,44 @@ async function showQuestions(subject) {
     scrollTo(0, 0);
   }
 }
+
+// ---------- Footer on every page ----------
+// A platform appears once its link is filled in
+const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.facebook.com/medicine.surgery.mutah", YouTube: "https://www.youtube.com/@medicinesurgerymutah", Instagram: "", Telegram: "" };
+(() => {
+  const style = el("style", `
+.site-footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
+.site-footer .in{max-width:1160px;margin:auto;padding:36px 24px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:28px}
+.site-footer img{width:64px;height:64px;object-fit:contain}
+.site-footer p{margin:10px 0 0;color:var(--muted);font-size:.92rem}
+.site-footer h2{margin:0 0 10px;font-size:1rem}
+.site-footer ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px}
+.site-footer a{color:var(--muted);text-decoration:none}
+.site-footer a[href]:hover{color:var(--cyan)}
+.site-footer .social a{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:5px 12px}
+.site-footer .copy{margin:0;padding:14px 24px;border-top:1px solid var(--line);text-align:center}`);
+  const list = (title, links, cls) => {
+    const column = el("div", ""), ul = Object.assign(el("ul", ""), { className: cls });
+    ul.append(...links.map(([text, href]) => {
+      const a = el("a", text), li = el("li", "");
+      if (href) a.href = href;
+      if (href.startsWith("https://")) Object.assign(a, { target: "_blank", rel: "noopener" });
+      li.append(a);
+      return li;
+    }));
+    column.append(el("h2", title), ul);
+    return column;
+  };
+  const about = el("div", "");
+  about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
+    el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."));
+  const inner = Object.assign(el("div", ""), { className: "in" });
+  inner.append(about,
+    list("Pages", [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]], "pages"),
+    list("Follow us", Object.entries(SOCIAL).filter(([, href]) => href), "social"));
+  const footer = Object.assign(el("footer", ""), { className: "site-footer" });
+  footer.append(inner, Object.assign(el("p", "© " + new Date().getFullYear() + " Lajneh"), { className: "copy" }));
+  document.querySelector("body > footer")?.remove();
+  document.head.append(style);
+  document.body.append(footer);
+})();
