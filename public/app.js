@@ -278,11 +278,6 @@ async function showQuestions(subject) {
     };
     const part = (title, ...kids) => make("section", "part", el("h3", title), ...kids);
 
-    const course = make("select", "", ...window.courseList.map((c) => new Option(c.name, c.id)));
-    course.value = subject.id;
-    course.setAttribute("aria-label", "Course");
-    course.onchange = () => window.openCourse(course.value);
-
     const examCards = [["", "All"], ...exams.map((e) => [e, EXAMS[e]])].map(([value, title]) => {
       const c = button("option", "", () => {
         if (!value) picked.clear();
@@ -330,18 +325,18 @@ async function showQuestions(subject) {
       const n = pool().length;
       available.textContent = n + " available · up to 100 per test";
       presets.childNodes.forEach((c) => c.setAttribute("aria-pressed", Number(c.textContent) === state.count));
-      number.parentNode && (number.parentNode.hidden = state.mode === "browse");
+      const box = number.closest(".part");
+      if (box) box.hidden = state.mode === "browse";
       start.disabled = !n;
       start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test · " + Math.min(n, Math.max(1, Math.floor(state.count) || 10), 100) + " questions";
     };
 
-    content.replaceChildren(make("div", "card",
-      el("h2", "Build your test"),
-      part("Course", course),
+    content.replaceChildren(make("div", "card setup",
+      el("h2", "Build your test"), el("p", subject.name),
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
-      ...(rows.length ? [part("Subjects", toggle, ...rows.map((r) => r.row))] : []),
-      part("Number of questions", number, presets, available),
+      ...(rows.length ? [make("section", "part", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
+      part("Number of questions", make("div", "countrow", number, presets), available),
       part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
       start));
     update();
