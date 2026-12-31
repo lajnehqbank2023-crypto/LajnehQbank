@@ -4,7 +4,9 @@ const fail = (error) => { if (error) say("Not saved: " + error.message); return 
 const hiddenFromStudents = (q) => q.review !== null || (q.image !== null && !q.image.startsWith("https://"));
 const EXAMS = [["", "No exam type"], ["mid", "Mid"], ["final", "Final"], ["mini-osce", "Mini OSCE"], ["lab", "Lab"]];
 const examOptions = () => EXAMS.map(([v, t]) => new Option(t, v));
-const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), q.image]);
+// A numbered picture stays the same question before ("img:30 - ...") and after (".../questions/30.jpg") its upload
+const imageNo = (s) => Number(s?.match(/^img:(\d+)\b/)?.[1] ?? s?.match(/\/images\/questions\/(\d+)\.\w+/)?.[1]) || null;
+const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), imageNo(q.image) ?? q.image]);
 const view = (name) => {
   for (const b of document.querySelectorAll("[data-view]")) {
     if (b.dataset.view === "list") b.hidden = name === "list";
@@ -208,14 +210,18 @@ async function importFile(file) {
   });
   let target = courses.find((c) => c.name.toLowerCase() === data.course.name.toLowerCase());
   const created = !target;
+  const have = new Set((target ? await fetchAll(target.id) : []).map(key));
+  const fresh = list.filter((q) => !have.has(key(q)));
+  // Refuse picture numbers that another question or stored file already uses
+  const used = await usedNumbers();
+  const clash = [...new Set(fresh.map((q) => imageNo(q.image)).filter((n) => used.has(n)))];
+  if (clash.length) throw new Error("picture numbers already used: " + clash.join(", ") + ". The next free number is " + (Math.max(...used) + 1));
   if (!target) {
     const res = await db.from("subjects").insert({ name: data.course.name, level: data.course.level }).select("id,name").single();
     if (res.error) throw res.error;
     courses.push((target = res.data));
   }
-  const have = new Set((await fetchAll(target.id)).map(key));
-  const fresh = list.filter((q) => !have.has(key(q))).map((q) => ({ ...q, subject_id: target.id }));
-  if (fresh.length) { const { error } = await db.from("questions").insert(fresh); if (error) {
+  if (fresh.length) { const { error } = await db.from("questions").insert(fresh.map((q) => ({ ...q, subject_id: target.id }))); if (error) {
     if (created) { await db.from("subjects").delete().eq("id", target.id); courses = courses.filter((c) => c !== target); }
     throw error;
   } }
@@ -488,4 +494,75 @@ $("undo").onclick = async () => {
   if (fail(error)) return;
   await analytics();
   say(data ? data + " students returned to their previous year." : "There is no recent move to undo.");
+};
+
+// ---------- Numbered question pictures ----------
+async function imageRows(pattern) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("questions").select("id,image").like("image", pattern).order("id").range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) return all;
+  }
+}
+async function usedNumbers() {
+  const used = new Set((await imageRows("%")).map((q) => imageNo(q.image)));
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.storage.from("images").list("questions", { limit: 1000, offset });
+    if (error) throw error;
+    data.forEach((f) => used.add(parseInt(f.name, 10)));
+    if (data.length < 1000) break;
+  }
+  return new Set([...used].filter((n) => n > 0));
+}
+
+$("copyPrompt").onclick = async () => {
+  try {
+    const res = await fetch("prompt.txt", { cache: "no-store" });
+    if (!res.ok) throw new Error("prompt.txt is missing from the site");
+    const next = Math.max(0, ...(await usedNumbers())) + 1;
+    const text = (await res.text()) + `
+
+PICTURE NUMBERING (this replaces every earlier instruction about the "image" format)
+- Number the pictures in order, starting from ${next}. Numbers go on across batches and files of this conversion.
+- "image" is "img:<number> - p<page>: <what the picture shows>", e.g. "img:${next} - p6: culture plate with black colonies".
+- Questions that share one picture use the same number. Theory and lab files never share a number.
+- A question has one picture only: combine several into one.
+- If you can run code, extract each picture from the PDF, crop out anything that shows the answer, save it as <number>.jpg and give me all of them in one zip. Otherwise list each number with its page.
+- A correct answer's note that relies on the source key starts "Correct. Per the source key."
+`;
+    $("promptText").value = text;
+    $("promptText").hidden = false;
+    try { await navigator.clipboard.writeText(text); say("Prompt copied. Pictures start from " + next + "."); }
+    catch { $("promptText").select(); say("Select and copy the prompt below."); }
+  } catch (error) { say("Couldn't prepare the prompt: " + error.message); }
+};
+
+$("pictures").onchange = async (e) => {
+  const input = e.target, done = [], problems = [];
+  input.disabled = true;
+  $("pictureReport").textContent = "Uploading…";
+  try {
+    const waiting = await imageRows("img:%");
+    for (const file of input.files) {
+      const found = file.name.match(/^(\d+)\.(jpe?g|png|webp|gif)$/i);
+      if (!found) { problems.push(file.name + ": name it like 30.jpg"); continue; }
+      const n = Number(found[1]);
+      const ids = waiting.filter((q) => imageNo(q.image) === n).map((q) => q.id);
+      if (!ids.length) { problems.push(file.name + ": no question is waiting for it"); continue; }
+      const path = "questions/" + n + "." + found[2].toLowerCase();
+      const up = await db.storage.from("images").upload(path, file, { upsert: true });
+      if (up.error) { problems.push(file.name + ": " + up.error.message); continue; }
+      const link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
+      const { data, error } = await db.from("questions").update({ image: link }).in("id", ids).select("id");
+      if (error || !data?.length) { problems.push(file.name + ": uploaded but not linked. " + (error?.message ?? "No permission.")); continue; }
+      done.push(n);
+    }
+    const left = [...new Set((await imageRows("img:%")).map((q) => imageNo(q.image)))].sort((a, b) => a - b);
+    $("pictureReport").textContent = [done.length + " pictures linked", ...problems, left.length ? "Still waiting: " + left.join(", ") : "No numbered pictures waiting"].join(" · ");
+    await loadRows();
+  } catch (error) { $("pictureReport").textContent = "Upload stopped: " + error.message; }
+  input.disabled = false;
+  input.value = "";
 };
