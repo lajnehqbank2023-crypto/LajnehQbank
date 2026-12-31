@@ -34,3 +34,5 @@ body .adm{max-width:74rem;margin:auto;padding:1rem;text-align:start}
   .adm .hero{padding:1.25rem}
 }
 @media(prefers-reduced-motion:reduce){.adm *{transition:none!important}}
+.adm .pager{justify-content:center}.adm .btn:disabled{opacity:.4;cursor:default;transform:none}
+#health .btn{font-size:.85rem;padding:.4rem .8rem}
