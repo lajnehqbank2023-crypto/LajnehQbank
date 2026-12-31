@@ -263,7 +263,10 @@ async function showQuestions(subject) {
   const EXAMS = { mid: "Mid", final: "Final", "mini-osce": "Mini OSCE", lab: "Lab" };
   const exams = Object.keys(EXAMS).filter((e) => all.some((q) => q.exam === e));
   const picked = new Set();
-  const inExam = (q) => !picked.size || picked.has(q.exam);
+  // Past-exam years, newest first
+  const years = [...new Set(all.flatMap((q) => q.years ?? []))].sort((a, b) => b - a);
+  const pickedYears = new Set();
+  const inExam = (q) => (!picked.size || picked.has(q.exam)) && (!pickedYears.size || !!q.years?.some((y) => pickedYears.has(y)));
   const state = { progress: "all", mode: "study", count: 10 };
   const topics = [...new Set(all.map((q) => q.topic).filter(Boolean))].sort();
   const chosen = new Set(topics);
@@ -303,6 +306,16 @@ async function showQuestions(subject) {
       c.value = value;
       return c;
     });
+    const yearCards = [["", "All"], ...years.map((y) => [y, String(y)])].map(([value, title]) => {
+      const c = button("option", "", () => {
+        if (!value) pickedYears.clear();
+        else pickedYears.has(value) ? pickedYears.delete(value) : pickedYears.add(value);
+        update();
+      });
+      c.append(el("strong", title));
+      c.year = value;
+      return c;
+    });
     const rows = topics.map((name) => {
       const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(name) });
       const total = el("b", "");
@@ -331,6 +344,7 @@ async function showQuestions(subject) {
     const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)) && (state.mode !== "exam" || q.choices?.length));
     const update = () => {
       examCards.forEach((c) => c.setAttribute("aria-pressed", c.value ? picked.has(c.value) : !picked.size));
+      yearCards.forEach((c) => c.setAttribute("aria-pressed", c.year ? pickedYears.has(c.year) : !pickedYears.size));
       for (const r of rows) {
         r.row.hidden = !all.some((q) => q.topic === r.name && inExam(q));
         const n = all.filter((q) => q.topic === r.name && fits(q)).length;
@@ -349,6 +363,7 @@ async function showQuestions(subject) {
     content.replaceChildren(make("div", "card setup",
       el("h2", "Build your test"), make("p", "coursename", subject.name),
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
+      ...(years.length ? [part("Year", make("div", "options-grid", ...yearCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
       ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
       part("Number of questions", make("div", "countrow", number, presets), available),
@@ -370,7 +385,8 @@ async function showQuestions(subject) {
     else if (c === pick) b.classList.add("wrong");
   };
   const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
-  const tags = (q) => make("div", "qtags", ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
+  const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
+  const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
   // **bold** without innerHTML
   const rich = (tag, cls, text) => make(tag, cls, ...text.split("**").map((t, i) => (i % 2 ? el("b", t) : t)));
   // Lines that start with one of these emojis open a coloured section
@@ -476,7 +492,7 @@ async function showQuestions(subject) {
           make("div", "score", el("b", Math.round((score / list.length) * 100) + "%"), el("small", score + " of " + list.length)),
           button("btn", "New test", setup)),
         ...list.map((q, n) => make("div", "card",
-          make("div", "qhead", el("strong", "Question " + (n + 1)), el("span", results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : "Not answered")),
+          make("div", "qhead", el("strong", "Question " + (n + 1)), el("span", results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : "Not answered")), tags(q),
           ...stem(q), answerList(q, picks.get(q)), ...explain(q))));
       scrollTo(0, 0);
     }
