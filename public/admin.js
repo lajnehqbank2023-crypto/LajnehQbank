@@ -321,6 +321,24 @@ function drawStudents() {
       el("div", "Phone: " + (p.phone ?? "-")), el("div", "Email: " + (p.email ?? "-")),
       el("div", "Joined: " + date(p.joined)), el("div", "Last answer: " + date(p.last_active)),
       el("div", "Answers: " + p.answered + " (" + p.correct + " correct)"));
+    if (p.email) {
+      const pick = el("select", "");
+      pick.append(new Option("Not set", ""), ...YEARS.map((y) => new Option("Year " + y, y)));
+      pick.value = p.year ?? "";
+      pick.onchange = async () => {
+        if (!pick.value) return (pick.value = p.year ?? "");
+        pick.disabled = true;
+        const { error } = await db.rpc("admin_set_year", { p_email: p.email, p_year: Number(pick.value) });
+        pick.disabled = false;
+        if (fail(error)) return (pick.value = p.year ?? "");
+        p.year = Number(pick.value);
+        box.firstChild.textContent = (p.full_name || p.email) + " · Year " + p.year;
+        say("Year saved.");
+      };
+      const label = el("label", "Study year");
+      label.append(pick);
+      box.append(label);
+    }
     return box;
   }));
 }
@@ -452,3 +470,15 @@ $("doRename").onclick = async () => {
 
 // Close the "More" menu after a choice or a click elsewhere
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu summary")) $("menu").open = false; });
+
+$("promote").onclick = async () => {
+  const before = $("before").value;
+  if (!before) return say("Choose the registration date first.");
+  if (!confirm("Move every student in years 1 to 5 who registered before " + before + " up one year?")) return;
+  $("promote").disabled = true;
+  const { data, error } = await db.rpc("admin_promote_students", { p_before: before });
+  $("promote").disabled = false;
+  if (fail(error)) return;
+  await analytics();
+  say(data + " students moved up one year.");
+};
