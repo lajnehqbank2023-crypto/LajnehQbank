@@ -7,7 +7,7 @@ const examOptions = () => EXAMS.map(([v, t]) => new Option(t, v));
 const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), q.image]);
 const view = (name) => {
   for (const b of document.querySelectorAll("[data-view]")) {
-    b.className = b.dataset.view === name ? "btn" : "btn alt";
+    if (b.dataset.view === "list") b.hidden = name === "list";
     $(b.dataset.view).hidden = b.dataset.view !== name;
   }
 };
@@ -431,3 +431,6 @@ $("doRename").onclick = async () => {
   await loadCourses();
   section("content");
 })();
+
+// Close the "More" menu after a choice or a click elsewhere
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu summary")) $("menu").open = false; });
