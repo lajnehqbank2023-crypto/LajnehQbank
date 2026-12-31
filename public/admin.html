@@ -2,21 +2,20 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin | Question Bank</title><link rel="icon" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=8">
-<link rel="stylesheet" href="admin.css?v=12"></head><body>
+<link rel="stylesheet" href="admin.css?v=13"></head><body>
 <nav><a href="dashboard.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth">Log in</a></span></nav>
 <main class="adm"><p id="msg" role="status">Checking access…</p>
 <div id="panel" hidden>
 <div class="shell"><header class="top"><h1>Control panel</h1><div class="tabs"><button class="btn" data-main="content">Courses and questions</button><button class="btn alt" data-main="years">Courses by year</button><button class="btn alt" data-main="analytics">Analytics</button></div></header><div class="work">
 <div id="content">
-<div class="head"><h2>Question bank</h2><button class="btn" data-view="add">Add question</button><button class="btn alt" data-view="json">Import JSON</button><button class="btn alt" data-view="list">Questions</button><a class="btn alt" id="open">Student view</a></div>
-<div class="box"><div class="pick"><label>Course<select id="course"></select></label><label>Lecture<select id="topic"></select></label></div>
-<div class="bar"><button class="btn alt" id="newCourse">New course</button><button class="btn alt" id="editCourse">Edit course</button><button class="btn alt" id="export">Export JSON</button><button class="btn alt" id="delCourse">Delete course</button></div></div>
+<div class="toolbar"><select id="course" aria-label="Course"></select><select id="topic" aria-label="Lecture"></select><button class="btn" data-view="add">Add question</button>
+<details class="menu" id="menu"><summary>More</summary><div><button class="btn" data-view="json">Import JSON</button><button class="btn" id="export">Export JSON</button><a class="btn" id="open">Student view</a><hr><button class="btn" id="newCourse">New course</button><button class="btn" id="editCourse">Edit course</button><button class="btn danger" id="delCourse">Delete course</button></div></details></div>
+<button class="btn alt back" data-view="list" hidden>Back to questions</button>
 <form class="box" id="courseForm" hidden><label>Course name<input name="name" required></label><label>Level<select name="level"><option value="">Not set</option><option>year-1</option><option>year-2</option><option>year-3</option><option>minor</option><option>major</option><option>others</option></select></label><label>Picture<input type="file" name="picture" accept="image/*"></label><button class="btn">Save course</button></form>
-<section id="list"><div class="head"><h2>All questions in this course</h2><span class="pill" id="count"></span></div>
-<div class="bar"><input id="search" placeholder="Search questions"><select id="status" aria-label="Status"><option value="">All</option><option value="hidden">Hidden from students</option><option value="noexp">No explanation</option><option value="noexam">No exam type</option><option value="dup">Possible duplicates</option></select></div>
-<div class="bar" id="health"></div>
-<details class="box"><summary>Lecture tools</summary><div class="bar"><input id="rename" placeholder="New name for the selected lecture"><button class="btn alt" id="doRename">Rename lecture</button></div><div class="bar"><select id="bulkExam" aria-label="Exam for the selected lecture"></select><button class="btn alt" id="doExam">Set exam for the selected lecture</button></div></details>
-<div id="rows"></div><div class="bar pager"><button class="btn alt" id="prev">Previous</button><span id="pageNo"></span><button class="btn alt" id="next">Next</button></div></section>
+<section id="list"><div class="bar"><input id="search" placeholder="Search questions"><select id="status" aria-label="Status"><option value="">All questions</option><option value="hidden">Hidden from students</option><option value="noexp">No explanation</option><option value="noexam">No exam type</option><option value="dup">Possible duplicates</option></select></div>
+<div id="health" hidden></div>
+
+<p id="count"></p><div id="rows"></div><div class="bar pager"><button class="btn alt" id="prev">Previous</button><span id="pageNo"></span><button class="btn alt" id="next">Next</button></div><details class="box"><summary>Lecture tools</summary><div class="bar"><input id="rename" placeholder="New name for the selected lecture"><button class="btn alt" id="doRename">Rename lecture</button></div><div class="bar"><select id="bulkExam" aria-label="Exam for the selected lecture"></select><button class="btn alt" id="doExam">Set exam for the selected lecture</button></div></details></section>
 <section id="add" hidden></section>
 <section id="json" hidden><div class="box"><label>Exam for these files<select id="importExam"></select></label><label>lajneh-questions/v1 files<input type="file" id="files" accept=".json" multiple></label><p>The course and subjects are created from the file. Questions already there are skipped.</p></div></section>
 <datalist id="topics"></datalist></div>
@@ -24,4 +23,4 @@
 <div id="analytics" hidden><div class="stats" id="stats"></div><div class="two"><div class="box"><h2>Questions per course</h2><div id="perCourse"></div></div><div class="box"><h2>Most active students</h2><div id="top"></div></div></div>
 <div class="box"><h2>Students</h2><div class="bar"><input id="who" placeholder="Search name, phone or email"><select id="order" aria-label="Sort students"><option value="active">Recently active</option><option value="answers">Most answers</option><option value="accuracy">Highest accuracy</option><option value="joined">Newest</option></select><button class="btn alt" id="csv">Export CSV</button></div><p id="total"></p><div id="people"></div></div></div></div></div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=14"></script>
-<script src="admin.js?v=11"></script></body></html>
+<script src="admin.js?v=12"></script></body></html>
