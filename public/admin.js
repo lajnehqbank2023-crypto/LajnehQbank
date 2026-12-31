@@ -359,12 +359,43 @@ async function analytics() {
     return line;
   }));
 }
+// Courses by year: one row per course, one column per year
+function drawYears() {
+  const head = el("tr", "");
+  head.append(el("th", "Course"), ...YEARS.map((y) => el("th", "Year " + y)));
+  $("yearHead").replaceChildren(head);
+  const text = $("yearSearch").value.trim().toLowerCase();
+  const found = courses.filter((c) => c.name.toLowerCase().includes(text));
+  $("yearStatus").textContent = found.length ? "" : courses.length ? "No courses match." : "No courses yet. Add one under Courses and questions.";
+  $("yearRows").replaceChildren(...found.map((c) => {
+    const row = el("tr", "");
+    row.append(el("th", c.name), ...YEARS.map((y) => {
+      const box = Object.assign(el("input", ""), { type: "checkbox", checked: !!c.study_years?.includes(y), ariaLabel: c.name + ", year " + y });
+      box.onchange = async () => {
+        const boxes = row.querySelectorAll("input");
+        boxes.forEach((b) => (b.disabled = true));
+        const next = YEARS.filter((n, i) => boxes[i].checked);
+        const { data, error } = await db.from("subjects").update({ study_years: next }).eq("id", c.id).select("id");
+        if (error || !data?.length) box.checked = !box.checked;
+        else c.study_years = next;
+        $("yearStatus").textContent = error || !data?.length ? "Couldn't save " + c.name + ". " + (error?.message ?? "No permission to change it.") : "Saved: " + c.name;
+        boxes.forEach((b) => (b.disabled = false));
+      };
+      const cell = el("td", ""), label = el("label", "");
+      label.append(box); cell.append(label);
+      return cell;
+    }));
+    return row;
+  }));
+}
+$("yearSearch").oninput = drawYears;
 const section = (name) => {
   for (const b of document.querySelectorAll("[data-main]")) {
     b.className = b.dataset.main === name ? "btn" : "btn alt";
     $(b.dataset.main).hidden = b.dataset.main !== name;
   }
   if (name === "analytics") analytics();
+  if (name === "years") drawYears();
 };
 document.querySelectorAll("[data-main]").forEach((b) => (b.onclick = () => section(b.dataset.main)));
 $("delCourse").onclick = async () => {
