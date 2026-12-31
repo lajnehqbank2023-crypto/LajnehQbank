@@ -300,3 +300,20 @@ html[data-font="large"] body{zoom:1.12}
 .profile form label{display:block;margin-bottom:12px}
 .profile form input{display:block;width:100%;box-sizing:border-box;margin-top:4px}
 .profile form .btn{width:100%}
+
+/* ---------- My courses ---------- */
+.courses-page .app main{max-width:none;margin:0;padding:0 0 40px}
+.courses-page.in-course .app{grid-template-columns:minmax(0,1fr)}
+.courses-page.in-course aside,.course-tools[hidden],.course-tools [hidden]{display:none}
+.course-tools{display:grid;gap:12px;margin:14px 0 18px}
+.course-tools input{width:100%;box-sizing:border-box}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters .chip[aria-pressed="true"]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,var(--field))}
+.resume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 16px;padding:18px 22px;text-align:start;font:inherit;color:var(--ink);cursor:pointer;border:1px solid var(--cyan);border-radius:18px;background:color-mix(in srgb,var(--cyan) 12%,var(--surface))}
+.resume small{grid-column:1/-1;color:var(--muted)}
+.resume strong{font-size:1.25rem}
+.resume span{color:var(--cyan);font-weight:700}
+#subjects>button{transition:border-color .2s,transform .2s}
+#subjects>button:hover{border-color:var(--cyan);transform:translateY(-3px)}
+#subjects>button[hidden],#subjects>button.off{display:none}
+#subjects .body strong{font-size:1.1rem}
