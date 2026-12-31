@@ -224,48 +224,6 @@ async function myCourses(data, cards) {
   return { bar, apply };
 }
 
-// Admin page: choose which courses each year sees
-(async () => {
-  if (!/\/admin(\.html)?$/.test(location.pathname)) return;
-  const { data: admin } = await db.rpc("is_admin");
-  if (!admin) return;
-  const { data, error } = await db.from("subjects").select("*").order("name");
-  const panel = Object.assign(el("section", ""), { className: "year-courses" });
-  const select = Object.assign(el("select", ""), { ariaLabel: "Year" });
-  select.append(...YEARS.map((y) => new Option("Year " + y, y)));
-  const list = el("div", "");
-  const status = Object.assign(el("p", ""), { role: "status" });
-  panel.append(el("h2", "Courses by year"), select, list, status);
-  ($("years") ?? document.body).append(panel);
-  if (error) return (status.textContent = "Couldn't load courses. Refresh to try again.");
-
-  const draw = () => {
-    const year = Number(select.value);
-    status.textContent = "";
-    list.replaceChildren(...data.map((s) => {
-      const box = Object.assign(el("input", ""), { type: "checkbox", checked: !!s.study_years?.includes(year) });
-      box.onchange = async () => {
-        box.disabled = select.disabled = true;
-        const next = YEARS.filter((y) => (y === year ? box.checked : s.study_years?.includes(y)));
-        const saved = await db.from("subjects").update({ study_years: next }).eq("id", s.id).select("id");
-        if (saved.error || !saved.data?.length) {
-          box.checked = !box.checked;
-          status.textContent = "Couldn't save. Check that the SQL setup was run.";
-        } else {
-          s.study_years = next;
-          status.textContent = "Saved.";
-        }
-        box.disabled = select.disabled = false;
-      };
-      const row = el("label", "");
-      row.append(box, el("span", s.name));
-      return row;
-    }));
-  };
-  select.onchange = draw;
-  draw();
-})();
-
 let latest;
 async function showQuestions(subject) {
   latest = subject.id;
