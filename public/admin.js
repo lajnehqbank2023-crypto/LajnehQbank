@@ -258,79 +258,114 @@ async function runImport(sources) {
       next.push({ name: source.name, data });
     } catch (error) { errors.push(source.name + ": " + error.message); }
   }
-  if (next.length) { drafts = next; pictureFiles = []; drawPreview(); }
+  if (next.length) { drafts = next; pictureFiles = []; previewFilter = ""; drawPreview(); }
   $("report").textContent = errors.join(" · ");
   return !errors.length;
+}
+
+const needsCheck = (q) => !!q.review?.trim() || !q.answer;
+const statusOf = (q) => q.skip ? "Excluded" : needsCheck(q) ? "Needs a check" : imageNo(q.image) ? "Picture " + imageNo(q.image) : q.image && !q.image.startsWith("https://") ? "Needs a picture" : "Ready";
+let previewFilter = "";
+document.head.append(el("style", `
+.pv-sum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pv-list{max-height:60vh;overflow:auto;border-block:1px solid var(--line);margin:12px 0}
+.pv-row{display:grid;grid-template-columns:3rem minmax(0,3fr) 3rem 3rem minmax(0,2fr) 8rem auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.pv-row .stem{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pv-dialog{width:min(720px,94vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+@media(max-width:700px){.pv-row{grid-template-columns:2.5rem minmax(0,1fr) auto}.pv-row .extra{display:none}}`));
+
+function editDraft(q, number) {
+  const dialog = node("dialog", "pv-dialog");
+  const field = (label, prop, tag = "textarea") => {
+    const input = Object.assign(el(tag, ""), { value: q[prop] ?? "", dir: "auto" });
+    input.oninput = () => (q[prop] = input.value);
+    const wrap = el("label", label);
+    wrap.append(input);
+    return wrap;
+  };
+  dialog.append(node("h3", "", "Question " + number), field("Question", "stem"));
+  if (q.image) {
+    dialog.append(node("p", "", q.image));
+    const file = pictureFiles.find((f) => parseInt(f.name, 10) === imageNo(q.image));
+    const src = q.image.startsWith("https://") ? q.image : file && URL.createObjectURL(file);
+    if (src) dialog.append(Object.assign(node("img", "qpic"), { src, alt: "Question picture" }));
+  }
+  const radio = "preview-" + crypto.randomUUID();
+  let right = q.choices.indexOf(q.answer);
+  q.choices.forEach((c, j) => {
+    const row = node("div", "choice edit"), pick = el("label", ""), mark = el("input", ""), text = el("input", "");
+    Object.assign(mark, { type: "radio", name: radio, checked: j === right });
+    Object.assign(text, { value: c, dir: "auto" });
+    text.setAttribute("aria-label", "Choice " + letter(j));
+    mark.onchange = () => { right = j; q.answer = q.choices[j]; };
+    text.oninput = () => { q.choices[j] = text.value; if (right === j) q.answer = text.value; };
+    pick.append(mark, el("b", letter(j)));
+    row.append(pick, text);
+    dialog.append(row);
+  });
+  if (!q.choices.length) dialog.append(field("Written answer", "answer"));
+  if (q.generated?.length) dialog.append(node("p", "", "Choices written by AI: " + q.generated.join(", ")));
+  const skip = el("input", ""), skipLabel = el("label", " Exclude this question");
+  Object.assign(skip, { type: "checkbox", checked: !!q.skip });
+  skip.onchange = () => (q.skip = skip.checked);
+  skipLabel.prepend(skip);
+  const done = node("button", "btn", "Done");
+  done.type = "button";
+  done.onclick = () => dialog.close();
+  dialog.append(field("Explanation (edit it if you change the answer)", "explanation"), field("Lecture", "topic", "input"),
+    field("Review note (clear it to publish)", "review", "input"), skipLabel, done);
+  dialog.onclose = () => {
+    const top = document.querySelector(".pv-list")?.scrollTop ?? 0;
+    dialog.remove();
+    drawPreview();
+    const list = document.querySelector(".pv-list");
+    if (list) list.scrollTop = top;
+  };
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function drawPreview() {
   const box = $("preview");
   box.replaceChildren();
   if (!drafts.length) return;
-  const total = drafts.reduce((n, d) => n + d.data.questions.length, 0);
+  const all = drafts.flatMap((d) => d.data.questions);
+  const kept = all.filter((q) => !q.skip);
+  const card = node("div", "box");
+  card.append(el("h2", "Check and import"));
+  for (const [id, label, count, note] of [
+    ["ready", "Ready", kept.filter((q) => !needsCheck(q)).length, "Published on import. Ones with a picture wait for it."],
+    ["check", "Need a check", kept.filter(needsCheck).length, "Saved hidden, with the reason in the review note."]]) {
+    const line = node("div", "pv-sum"), b = node("button", previewFilter === id ? "btn" : "btn alt", count + "  " + label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", previewFilter === id);
+    b.onclick = () => { previewFilter = previewFilter === id ? "" : id; drawPreview(); };
+    line.append(b, el("small", note));
+    card.append(line);
+  }
   const picker = Object.assign(el("input", ""), { type: "file", accept: "image/*", multiple: true });
-  const pickLabel = el("label", "Numbered pictures (shown here, uploaded when you approve)");
+  const pickLabel = el("label", "Numbered pictures (" + pictureFiles.length + " chosen)");
   pickLabel.append(picker);
-  box.append(el("h2", "Preview: " + total + " questions"), pickLabel);
-  const slots = [];
-  picker.onchange = () => {
-    pictureFiles = [...picker.files];
-    for (const { n, img } of slots) {
-      const file = pictureFiles.find((f) => parseInt(f.name, 10) === n);
-      img.hidden = !file;
-      if (file) img.src = URL.createObjectURL(file);
-    }
-  };
+  picker.onchange = () => { pictureFiles = [...picker.files]; drawPreview(); };
+  card.append(pickLabel);
+  const list = node("div", "pv-list");
   for (const { name, data } of drafts) {
-    box.append(el("h3", name + " — " + data.course.name));
+    if (drafts.length > 1) list.append(el("h3", name));
     data.questions.forEach((q, i) => {
-      const card = node("article", "box qcard");
-      const status = node("span", "pill");
-      const update = () => {
-        status.textContent = q.skip ? "Excluded" : q.review || (q.image && !q.image.startsWith("https://") && !imageNo(q.image)) ? "Hidden" : imageNo(q.image) ? "Waits for picture " + imageNo(q.image) : "Will be visible";
-      };
-      const field = (label, prop, tag = "textarea") => {
-        const input = Object.assign(el(tag, ""), { value: q[prop] ?? "", dir: "auto" });
-        input.oninput = () => { q[prop] = input.value; update(); };
-        const wrap = el("label", label);
-        wrap.append(input);
-        return wrap;
-      };
-      card.append(node("b", "", "Question " + (i + 1)), status, field("Question", "stem"));
-      const no = imageNo(q.image);
-      if (q.image) {
-        card.append(node("p", "", q.image));
-        const img = Object.assign(node("img", "qpic"), { alt: "Question picture", hidden: true });
-        if (q.image.startsWith("https://")) Object.assign(img, { src: q.image, hidden: false });
-        if (no) slots.push({ n: no, img });
-        card.append(img);
-      }
-      const radio = "preview-" + crypto.randomUUID();
-      let right = q.choices.indexOf(q.answer);
-      q.choices.forEach((c, j) => {
-        const row = node("div", "choice edit"), pick = el("label", ""), mark = el("input", ""), text = el("input", "");
-        Object.assign(mark, { type: "radio", name: radio, checked: j === right });
-        Object.assign(text, { value: c, dir: "auto" });
-        text.setAttribute("aria-label", "Choice " + letter(j));
-        mark.onchange = () => { right = j; q.answer = q.choices[j]; };
-        text.oninput = () => { q.choices[j] = text.value; if (right === j) q.answer = text.value; };
-        pick.append(mark, el("b", letter(j)));
-        row.append(pick, text);
-        card.append(row);
-      });
-      if (!q.choices.length) card.append(field("Written answer", "answer"));
-      if (q.generated?.length) card.append(node("p", "", "Choices written by AI: " + q.generated.join(", ")));
-      const skip = el("input", ""), skipLabel = el("label", " Exclude this question");
-      Object.assign(skip, { type: "checkbox", checked: !!q.skip });
-      skip.onchange = () => { q.skip = skip.checked; update(); };
-      skipLabel.prepend(skip);
-      card.append(field("Explanation", "explanation"), field("Lecture", "topic", "input"), field("Review note (clear it to publish)", "review", "input"), skipLabel);
-      update();
-      box.append(card);
+      if (previewFilter && (q.skip || needsCheck(q) !== (previewFilter === "check"))) return;
+      const row = node("div", "pv-row"), open = node("button", "btn alt", "Preview");
+      open.type = "button";
+      open.onclick = () => editDraft(q, i + 1);
+      row.append(el("span", i + 1), node("p", "stem", q.stem), node("span", "extra", q.choices.length),
+        node("b", "extra", q.choices.includes(q.answer) ? letter(q.choices.indexOf(q.answer)) : "-"),
+        node("span", "extra", q.topic || "General"), node("span", "extra", statusOf(q)), open);
+      list.append(row);
     });
   }
-  const approve = node("button", "btn", "Approve and import"), cancel = node("button", "btn alt", "Cancel");
+  const names = [...new Set(drafts.map((d) => d.data.course.name))].join(", ");
+  const approve = node("button", "btn", "Import " + kept.length + " questions into " + names), cancel = node("button", "btn alt", "Cancel");
   approve.type = cancel.type = "button";
+  approve.disabled = !kept.length;
   cancel.onclick = () => { if (confirm("Discard this preview?")) { drafts = []; drawPreview(); } };
   approve.onclick = async () => {
     for (const { name, data } of drafts) {
@@ -342,11 +377,11 @@ function drawPreview() {
       questions: data.questions.filter((q) => !q.skip).map((q) => ({ ...q, review: q.review?.trim() || null })) }) })));
     drafts = drafts.filter((d) => failed.includes(d.name));
     const files = pictureFiles;
-    if (drafts.length) { approve.disabled = cancel.disabled = false; }
-    else drawPreview();
-    if (files.length) { await uploadPictures(files); }
+    drawPreview();
+    if (files.length) await uploadPictures(files);
   };
-  box.append(approve, " ", cancel, node("p", "", "If you change the correct answer or a choice, edit its explanation too."));
+  card.append(list, approve, " ", cancel);
+  box.append(card);
 }
 $("files").onchange = async (e) => { await runImport([...e.target.files]); e.target.value = ""; };
 $("importText").onclick = async () => {
