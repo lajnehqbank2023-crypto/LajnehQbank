@@ -46,11 +46,32 @@ async function loadRows() {
 }
 
 const boxes = new Map();
+const same = (q) => JSON.stringify([q.question.trim().toLowerCase(), [...q.choices].sort(), q.image]);
+let page = 0;
 function draw() {
-  const text = $("search").value.toLowerCase(), topic = $("topic").value;
-  const found = rows.filter((q) => (!topic || q.topic === topic) && (!$("status").value || hiddenFromStudents(q)) && q.question.toLowerCase().includes(text));
-  $("count").textContent = found.length + " questions" + (found.length > 100 ? " (showing 100, search to narrow)" : "");
-  $("rows").replaceChildren(...found.slice(0, 100).map((q) => {
+  const text = $("search").value.toLowerCase(), topic = $("topic").value, status = $("status").value;
+  const seen = new Map();
+  rows.forEach((q) => seen.set(same(q), (seen.get(same(q)) ?? 0) + 1));
+  const checks = {
+    hidden: ["Hidden from students", hiddenFromStudents],
+    noexp: ["No explanation", (q) => !q.explanation?.trim()],
+    noexam: ["No exam type", (q) => !q.exam],
+    dup: ["Possible duplicates", (q) => seen.get(same(q)) > 1],
+  };
+  $("health").replaceChildren(...Object.entries(checks).map(([id, [label, test]]) => {
+    const b = el("button", label + " (" + rows.filter(test).length + ")");
+    b.type = "button"; b.className = status === id ? "btn" : "btn alt";
+    b.onclick = () => { $("status").value = status === id ? "" : id; filter(); };
+    return b;
+  }));
+  const found = rows.filter((q) => (!topic || q.topic === topic) && (!status || checks[status][1](q)) && q.question.toLowerCase().includes(text));
+  if (status === "dup") found.sort((a, b) => same(a).localeCompare(same(b)));
+  const pages = Math.max(1, Math.ceil(found.length / 50));
+  page = Math.min(page, pages - 1);
+  $("count").textContent = found.length + " questions";
+  $("pageNo").textContent = "Page " + (page + 1) + " of " + pages;
+  $("prev").disabled = !page; $("next").disabled = page >= pages - 1;
+  $("rows").replaceChildren(...found.slice(page * 50, page * 50 + 50).map((q) => {
     if (boxes.has(q)) return boxes.get(q);
     const box = el("details", ""); box.className = "box";
     box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + (q.exam ? "[" + EXAMS.find(([v]) => v === q.exam)?.[1] + "] " : "") + q.question));
@@ -133,7 +154,7 @@ async function importFile(file) {
   const data = JSON.parse(await file.text());
   if (data.format !== "lajneh-questions/v1" || !data.course?.name || !Array.isArray(data.questions)) throw new Error("not a lajneh-questions/v1 file");
   const list = data.questions.map((q, i) => {
-    const bad = !q.stem || !Array.isArray(q.choices) || (q.answer && !q.choices.includes(q.answer)) || (!q.answer && !q.review);
+    const bad = !q.stem || !Array.isArray(q.choices) || (q.answer && q.choices.length && !q.choices.includes(q.answer)) || (!q.answer && !q.review);
     if (bad) throw new Error("question " + (i + 1) + " is incomplete or its answer matches no choice");
     return { exam: $("importExam").value || q.exam || "", section: data.section ?? "theory", topic: q.topic ?? "", question: q.stem, choices: q.choices, answer: q.answer ?? "",
       explanation: q.explanation ?? "", years: q.years ?? [], repeated: q.repeated ?? null, ref: q.ref ?? null,
@@ -168,7 +189,31 @@ $("files").onchange = async (e) => {
   say(report.join(" · "));
 };
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
-$("search").oninput = $("topic").onchange = $("status").onchange = draw;
+const filter = () => { page = 0; draw(); };
+$("search").oninput = $("topic").onchange = $("status").onchange = filter;
+$("prev").onclick = () => { page--; draw(); };
+$("next").onclick = () => { page++; draw(); $("rows").scrollIntoView(); };
+
+function download(name, text, type) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// Same format that "Import JSON" reads, one file per section
+$("export").onclick = async () => {
+  const c = courses.find((x) => x.id === course());
+  if (!c) return say("Choose a course first.");
+  let all;
+  try { all = await fetchAll(c.id); } catch { return say("Couldn't load questions."); }
+  if (!all.length) return say("This course has no questions yet.");
+  for (const section of new Set(all.map((q) => q.section || "theory"))) {
+    const questions = all.filter((q) => (q.section || "theory") === section).map((q) => ({
+      stem: q.question, choices: q.choices, answer: q.answer, topic: q.topic, exam: q.exam, explanation: q.explanation,
+      years: q.years, repeated: q.repeated, ref: q.ref, generated: q.generated, image: q.image, review: q.review }));
+    download(`${c.name}-${section}.json`, JSON.stringify({ format: "lajneh-questions/v1", course: { name: c.name, level: c.level }, section, questions }, null, 2), "application/json");
+  }
+  say("Exported " + all.length + " questions.");
+};
 $("course").onchange = () => { $("courseForm").hidden = true; view("list"); loadRows(); };
 let editing = null;
 function courseForm(c) {
@@ -199,10 +244,19 @@ $("courseForm").onsubmit = async (e) => {
   if (fail(error)) return;
   form.hidden = true; say("Course saved."); loadCourses(data.id);
 };
-let students = [];
+let students = [], shown = [];
+const accuracy = (p) => (Number(p.answered) ? p.correct / p.answered : -1);
 function drawStudents() {
   const text = $("who").value.toLowerCase();
   const found = students.filter((p) => [p.full_name, p.phone, p.email].join(" ").toLowerCase().includes(text));
+  const time = (d) => Date.parse(d) || 0;
+  const orders = {
+    active: (a, b) => time(b.last_active) - time(a.last_active),
+    answers: (a, b) => b.answered - a.answered,
+    accuracy: (a, b) => accuracy(b) - accuracy(a),
+    joined: (a, b) => time(b.joined) - time(a.joined),
+  };
+  shown = found.sort(orders[$("order").value]);
   const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Asia/Amman" }) : "never");
   $("total").textContent = found.length + " students";
   $("people").replaceChildren(...found.map((p) => {
@@ -214,7 +268,14 @@ function drawStudents() {
     return box;
   }));
 }
-$("who").oninput = drawStudents;
+$("who").oninput = $("order").onchange = drawStudents;
+$("csv").onclick = () => {
+  if (!shown.length) return say("No students to export.");
+  // A leading quote stops spreadsheets from running a value as a formula
+  const cell = (v) => '"' + String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
+  const fields = ["full_name", "email", "phone", "year", "joined", "last_active", "answered", "correct"];
+  download("students.csv", "\ufeff" + [fields, ...shown.map((p) => fields.map((f) => p[f]))].map((r) => r.map(cell).join(",")).join("\r\n"), "text/csv");
+};
 async function analytics() {
   const people = [];
   for (let from = 0; ; from += 1000) {
