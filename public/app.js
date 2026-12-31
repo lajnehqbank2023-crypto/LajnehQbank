@@ -62,6 +62,43 @@ const say = (text) => ($("msg").textContent = text);
       cards.set(s.id, { ring, info, button: b });
       $("subjects").append(b);
     }
+    // Toolbar: last opened course, search and progress filters
+    const tools = Object.assign(el("div", ""), { className: "course-tools" });
+    const resume = Object.assign(el("button", ""), { type: "button", className: "resume", hidden: true });
+    const search = Object.assign(el("input", ""), { type: "search", placeholder: "Search your courses…", ariaLabel: "Search your courses" });
+    const tabs = Object.assign(el("div", ""), { className: "filters" });
+    const none = Object.assign(el("p", "No courses match."), { hidden: true });
+    let filter = "all";
+    const tests = { all: () => true, progress: (p) => p > 0 && p < 100, new: (p) => !p, done: (p) => p === 100 };
+    const narrow = () => {
+      const text = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const s of data) {
+        const c = cards.get(s.id);
+        const match = s.name.toLowerCase().includes(text) && tests[filter](c.percent || 0);
+        c.button.classList.toggle("off", !match);
+        if (match && !c.button.hidden) shown++;
+      }
+      none.hidden = shown > 0 || ![...cards.values()].some((c) => !c.button.hidden);
+      [...tabs.children].forEach((b) => b.setAttribute("aria-pressed", b.value === filter));
+    };
+    for (const [value, label] of [["all", "All"], ["progress", "In progress"], ["new", "Not started"], ["done", "Completed"]]) {
+      const b = Object.assign(el("button", label), { type: "button", className: "chip", value });
+      b.onclick = () => { filter = value; narrow(); };
+      tabs.append(b);
+    }
+    search.oninput = narrow;
+    tools.append(resume, search, tabs, none);
+    $("subjects").before(tools);
+    const showResume = () => {
+      let id;
+      try { id = localStorage.getItem("lajneh-last"); } catch {}
+      const s = data.find((x) => String(x.id) === id);
+      resume.hidden = !s || cards.get(s.id).button.hidden;
+      if (resume.hidden) return;
+      resume.replaceChildren(el("small", "Continue where you left off"), el("strong", s.name), el("span", (cards.get(s.id).percent || 0) + "% solved ➜"));
+      resume.onclick = () => go("?s=" + s.id);
+    };
     // Share of each course's questions that this student has answered
     const progress = async () => {
       const { data: stats } = await db.rpc("dashboard_stats");
@@ -72,8 +109,12 @@ const say = (text) => ($("msg").textContent = text);
         card.ring.style.setProperty("--p", percent);
         card.ring.firstChild.textContent = percent + "%";
         card.info.textContent = done + " of " + total + " solved";
+        card.percent = percent;
       }
+      narrow();
+      showResume();
     };
+    $("subjects").addEventListener("courses", () => { narrow(); showResume(); });
     const mine = await myCourses(data, cards);
     // Show either the subjects list or one subject's questions, based on the address
     const show = () => {
@@ -82,11 +123,16 @@ const say = (text) => ($("msg").textContent = text);
       $("subjects").hidden = !!subject;
       mine.bar.hidden = !!subject;
       document.querySelector("main h1").hidden = !!subject;
+      tools.hidden = !!subject;
+      document.body.classList.toggle("in-course", !!subject);
+      if (subject) try { localStorage.setItem("lajneh-last", String(subject.id)); } catch {}
       $("questions").replaceChildren();
       latest = null;
       if (subject) showQuestions(subject);
       else {
         mine.apply();
+        narrow();
+        showResume();
         progress();
       }
       scrollTo(0, 0);
@@ -133,6 +179,7 @@ async function myCourses(data, cards) {
       if (show) count++;
     }
     window.courseList = data.filter(visible);
+    $("subjects").dispatchEvent(new Event("courses"));
     say(!data.length ? "No courses yet."
       : !showAll && !year ? "Choose your year to see your courses."
       : count ? "Choose a course." : "No courses for your year yet. Use “Add course”.");
