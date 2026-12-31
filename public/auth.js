@@ -5,6 +5,32 @@ const params = new URLSearchParams(location.search);
 // A used or expired email link comes back with the error in the address
 const linkFailed = /[#&?]error(_code)?=/.test(location.hash + location.search);
 
+// The tab where the student started also shows the success screen
+const TITLES = { up: "تم إنشاء حسابك بنجاح", password: "تم تغيير كلمة المرور بنجاح" };
+// Messages between tabs of the same browser
+const channel = "BroadcastChannel" in window ? new BroadcastChannel("lajneh-auth") : null;
+let waiting = "", timer;
+function finish(kind) {
+  waiting = "";
+  clearInterval(timer);
+  done(TITLES[kind]);
+}
+if (channel) channel.onmessage = (e) => { if (e.data === waiting) finish(e.data); };
+
+// The email may be opened on another phone, so also check whether the new account can log in yet
+function watchSignup(email, password) {
+  let tries = 0;
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    if (++tries > 40) return clearInterval(timer); // 10 minutes
+    if (document.hidden) return;
+    const { error } = await db.auth.signInWithPassword({ email, password });
+    if (error) return;
+    await db.auth.signOut({ scope: "local" });
+    if (waiting === "up") finish("up");
+  }, 15000);
+}
+
 // Success screen: a check mark, the message, and a way back to a clean login
 function done(title) {
   show("");
@@ -21,7 +47,7 @@ else if (params.has("reset")) show("new");
 else if (params.has("confirmed")) {
   show("");
   // Wait for the email link to be processed, then sign out so the student logs in themselves
-  db.auth.getSession().then(() => db.auth.signOut()).finally(() => done("تم إنشاء حسابك بنجاح"));
+  db.auth.getSession().then(() => db.auth.signOut()).finally(() => { done(TITLES.up); channel?.postMessage("up"); });
 }
 
 // Accepts 07XXXXXXXX, +9627XXXXXXXX, 009627XXXXXXXX and Arabic digits
@@ -59,10 +85,13 @@ handle("up", async ({ email, password, full_name, year, phone }) => {
   const { error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: here + "?confirmed=1", data: { full_name, year, phone } } });
   if (error) return say(/database/i.test(error.message) ? "This mobile number may already be registered." : error.message);
   say("Check your email to confirm your account, then log in.");
+  waiting = "up";
+  watchSignup(email, password);
 });
 
 handle("forgot", async ({ email }) => {
   const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: here + "?reset=1" });
+  if (!error) { waiting = "password"; clearInterval(timer); }
   say(error ? error.message : "If this email is registered, a reset link is on its way.");
 });
 
@@ -71,5 +100,6 @@ handle("new", async ({ password }) => {
   if (error) return say("Couldn't save the password. Request a new reset link.");
   await db.auth.signOut();
   history.replaceState(null, "", location.pathname);
-  done("تم تغيير كلمة المرور بنجاح");
+  done(TITLES.password);
+  channel?.postMessage("password");
 });
