@@ -480,3 +480,12 @@ $("promote").onclick = async () => {
   await analytics();
   say(data + " students moved up one year.");
 };
+$("undo").onclick = async () => {
+  if (!confirm("Undo the last move and return those students to their previous year?")) return;
+  $("undo").disabled = true;
+  const { data, error } = await db.rpc("admin_undo_promote");
+  $("undo").disabled = false;
+  if (fail(error)) return;
+  await analytics();
+  say(data ? data + " students returned to their previous year." : "There is no recent move to undo.");
+};
