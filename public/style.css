@@ -269,3 +269,10 @@ nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:va
 .setup .part>small{display:block;margin-top:8px;color:var(--muted);text-align:center}
 .setup .start{width:100%;margin-top:24px}
 @media (max-width:560px){.countrow{grid-template-columns:repeat(4,minmax(0,1fr))}.setup .countrow input{grid-column:1/-1}}
+
+.setup .coursename{margin:10px 0 0;text-align:center;font-size:1.6rem;font-weight:700;color:var(--ink)}
+.setup h2{text-align:center}
+.setup .subjects{margin-top:22px;padding:14px 16px 6px;border:1px solid var(--line);border-radius:14px;background:rgba(128,138,148,.14)}
+.setup .subjects .subject:last-child{border-bottom:0}
+.setup .countrow input{border:1.5px dashed var(--cyan);font-weight:700}
+.qgrid{max-height:340px;overflow-y:auto;padding:8px 6px 4px}
