@@ -228,7 +228,7 @@ async function importFile(file) {
   return { id: target.id, text: `${file.name}: ${fresh.length} added, ${list.length - fresh.length} skipped, ${fresh.filter(hiddenFromStudents).length} hidden` };
 }
 
-async function runImport(sources) {
+async function commitImport(sources) {
   const report = [], failed = [];
   let last;
   $("files").disabled = $("importText").disabled = true;
@@ -241,7 +241,112 @@ async function runImport(sources) {
   if (last) { $("importExam").value = ""; await loadCourses(last); }
   $("report").textContent = report.join(" · ");
   say(report.join(" · "));
-  return !failed.length;
+  return failed;
+}
+
+// ---------- Preview before import: nothing is saved until "Approve" ----------
+let drafts = [], pictureFiles = [];
+addEventListener("beforeunload", (e) => { if (drafts.length) e.preventDefault(); });
+
+async function runImport(sources) {
+  if (drafts.length && !confirm("Replace the current preview? Your edits will be lost.")) return false;
+  const next = [], errors = [];
+  for (const source of sources) {
+    try {
+      const data = JSON.parse(await source.text());
+      if (data.format !== "lajneh-questions/v1" || !data.course?.name || !Array.isArray(data.questions) || data.questions.some((q) => !q || !Array.isArray(q.choices))) throw new Error("not a lajneh-questions/v1 file");
+      next.push({ name: source.name, data });
+    } catch (error) { errors.push(source.name + ": " + error.message); }
+  }
+  if (next.length) { drafts = next; pictureFiles = []; drawPreview(); }
+  $("report").textContent = errors.join(" · ");
+  return !errors.length;
+}
+
+function drawPreview() {
+  const box = $("preview");
+  box.replaceChildren();
+  if (!drafts.length) return;
+  const total = drafts.reduce((n, d) => n + d.data.questions.length, 0);
+  const picker = Object.assign(el("input", ""), { type: "file", accept: "image/*", multiple: true });
+  const pickLabel = el("label", "Numbered pictures (shown here, uploaded when you approve)");
+  pickLabel.append(picker);
+  box.append(el("h2", "Preview: " + total + " questions"), pickLabel);
+  const slots = [];
+  picker.onchange = () => {
+    pictureFiles = [...picker.files];
+    for (const { n, img } of slots) {
+      const file = pictureFiles.find((f) => parseInt(f.name, 10) === n);
+      img.hidden = !file;
+      if (file) img.src = URL.createObjectURL(file);
+    }
+  };
+  for (const { name, data } of drafts) {
+    box.append(el("h3", name + " — " + data.course.name));
+    data.questions.forEach((q, i) => {
+      const card = node("article", "box qcard");
+      const status = node("span", "pill");
+      const update = () => {
+        status.textContent = q.skip ? "Excluded" : q.review || (q.image && !q.image.startsWith("https://") && !imageNo(q.image)) ? "Hidden" : imageNo(q.image) ? "Waits for picture " + imageNo(q.image) : "Will be visible";
+      };
+      const field = (label, prop, tag = "textarea") => {
+        const input = Object.assign(el(tag, ""), { value: q[prop] ?? "", dir: "auto" });
+        input.oninput = () => { q[prop] = input.value; update(); };
+        const wrap = el("label", label);
+        wrap.append(input);
+        return wrap;
+      };
+      card.append(node("b", "", "Question " + (i + 1)), status, field("Question", "stem"));
+      const no = imageNo(q.image);
+      if (q.image) {
+        card.append(node("p", "", q.image));
+        const img = Object.assign(node("img", "qpic"), { alt: "Question picture", hidden: true });
+        if (q.image.startsWith("https://")) Object.assign(img, { src: q.image, hidden: false });
+        if (no) slots.push({ n: no, img });
+        card.append(img);
+      }
+      const radio = "preview-" + crypto.randomUUID();
+      let right = q.choices.indexOf(q.answer);
+      q.choices.forEach((c, j) => {
+        const row = node("div", "choice edit"), pick = el("label", ""), mark = el("input", ""), text = el("input", "");
+        Object.assign(mark, { type: "radio", name: radio, checked: j === right });
+        Object.assign(text, { value: c, dir: "auto" });
+        text.setAttribute("aria-label", "Choice " + letter(j));
+        mark.onchange = () => { right = j; q.answer = q.choices[j]; };
+        text.oninput = () => { q.choices[j] = text.value; if (right === j) q.answer = text.value; };
+        pick.append(mark, el("b", letter(j)));
+        row.append(pick, text);
+        card.append(row);
+      });
+      if (!q.choices.length) card.append(field("Written answer", "answer"));
+      if (q.generated?.length) card.append(node("p", "", "Choices written by AI: " + q.generated.join(", ")));
+      const skip = el("input", ""), skipLabel = el("label", " Exclude this question");
+      Object.assign(skip, { type: "checkbox", checked: !!q.skip });
+      skip.onchange = () => { q.skip = skip.checked; update(); };
+      skipLabel.prepend(skip);
+      card.append(field("Explanation", "explanation"), field("Lecture", "topic", "input"), field("Review note (clear it to publish)", "review", "input"), skipLabel);
+      update();
+      box.append(card);
+    });
+  }
+  const approve = node("button", "btn", "Approve and import"), cancel = node("button", "btn alt", "Cancel");
+  approve.type = cancel.type = "button";
+  cancel.onclick = () => { if (confirm("Discard this preview?")) { drafts = []; drawPreview(); } };
+  approve.onclick = async () => {
+    for (const { name, data } of drafts) {
+      const i = data.questions.findIndex((q) => !q.skip && (!String(q.stem ?? "").trim() || q.choices.some((c) => !String(c).trim()) || new Set(q.choices).size !== q.choices.length || (!q.answer && !q.review?.trim())));
+      if (i >= 0) return ($("report").textContent = name + ", question " + (i + 1) + ": needs a question, distinct non-empty choices, and an answer or a review note.");
+    }
+    approve.disabled = cancel.disabled = true;
+    const failed = await commitImport(drafts.map(({ name, data }) => ({ name, text: async () => JSON.stringify({ ...data,
+      questions: data.questions.filter((q) => !q.skip).map((q) => ({ ...q, review: q.review?.trim() || null })) }) })));
+    drafts = drafts.filter((d) => failed.includes(d.name));
+    const files = pictureFiles;
+    if (drafts.length) { approve.disabled = cancel.disabled = false; }
+    else drawPreview();
+    if (files.length) { await uploadPictures(files); }
+  };
+  box.append(approve, " ", cancel, node("p", "", "If you change the correct answer or a choice, edit its explanation too."));
 }
 $("files").onchange = async (e) => { await runImport([...e.target.files]); e.target.value = ""; };
 $("importText").onclick = async () => {
@@ -539,13 +644,13 @@ PICTURE NUMBERING (this replaces every earlier instruction about the "image" for
   } catch (error) { say("Couldn't prepare the prompt: " + error.message); }
 };
 
-$("pictures").onchange = async (e) => {
-  const input = e.target, done = [], problems = [];
+async function uploadPictures(files) {
+  const input = $("pictures"), done = [], problems = [];
   input.disabled = true;
   $("pictureReport").textContent = "Uploading…";
   try {
     const waiting = await imageRows("img:%");
-    for (const file of input.files) {
+    for (const file of files) {
       const found = file.name.match(/^(\d+)\.(jpe?g|png|webp|gif)$/i);
       if (!found) { problems.push(file.name + ": name it like 30.jpg"); continue; }
       const n = Number(found[1]);
@@ -565,4 +670,5 @@ $("pictures").onchange = async (e) => {
   } catch (error) { $("pictureReport").textContent = "Upload stopped: " + error.message; }
   input.disabled = false;
   input.value = "";
-};
+}
+$("pictures").onchange = (e) => uploadPictures([...e.target.files]);
