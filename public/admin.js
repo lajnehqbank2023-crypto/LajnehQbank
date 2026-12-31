@@ -472,11 +472,9 @@ $("doRename").onclick = async () => {
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu summary")) $("menu").open = false; });
 
 $("promote").onclick = async () => {
-  const before = $("before").value;
-  if (!before) return say("Choose the registration date first.");
-  if (!confirm("Move every student in years 1 to 5 who registered before " + before + " up one year?")) return;
+  if (!confirm("Move every student in years 1 to 5 up one year?")) return;
   $("promote").disabled = true;
-  const { data, error } = await db.rpc("admin_promote_students", { p_before: before });
+  const { data, error } = await db.rpc("admin_promote_students");
   $("promote").disabled = false;
   if (fail(error)) return;
   await analytics();
