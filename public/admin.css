@@ -12,7 +12,7 @@ body .adm{max-width:74rem;margin:auto;padding:1rem;text-align:start}
 .adm .bar{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.9rem;align-items:center}
 .adm .main.bar{display:grid;margin:0}
 .adm .bar>select,.adm .bar>input{flex:1 1 11rem;width:auto;margin:0}
-.adm textarea,.adm select,.adm input:not([type=file]){display:block;width:100%;box-sizing:border-box;margin:.3rem 0 .9rem;padding:.7rem .9rem;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.adm textarea,.adm select,.adm input:not([type=file],[type=checkbox],[type=radio]){display:block;width:100%;box-sizing:border-box;margin:.3rem 0 .9rem;padding:.7rem .9rem;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .adm :is(input,select,textarea,button,summary):focus-visible{outline:3px solid var(--sky);outline-offset:1px}
 .adm input[type=file]{display:block;width:100%;box-sizing:border-box;margin:.3rem 0 .9rem;padding:1rem;border:2px dashed var(--line);border-radius:14px}
 .adm .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.1rem 1.25rem;margin-bottom:.75rem;box-shadow:0 6px 22px #00719f12}
@@ -24,7 +24,6 @@ body .adm{max-width:74rem;margin:auto;padding:1rem;text-align:start}
 .adm h2{font-size:1.1rem;margin:0 0 .75rem}
 .adm .line{display:grid;grid-template-columns:1fr auto;gap:.3rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
 .adm .line progress{grid-column:1/-1;width:100%;height:.45rem;accent-color:var(--sky)}
-.adm .person summary::before{content:"👤";margin-inline-end:.6rem}
 #msg{position:sticky;top:6.5rem;z-index:20;background:var(--card);border:1px solid var(--sky);border-radius:12px;padding:.6rem 1rem}#msg:empty{display:none}
 @media(max-width:640px){#msg{top:8rem}}
 @media(max-width:760px){
@@ -49,3 +48,21 @@ body .adm{max-width:74rem;margin:auto;padding:1rem;text-align:start}
 .adm .choice :focus-visible+b{outline:3px solid var(--sky)}.adm .choice.edit input:not([type=radio]){margin:0}
 .adm fieldset{border:0;padding:0;margin:0 0 .9rem;min-width:0}.adm .qpic{max-width:100%;max-height:20rem;margin-bottom:.9rem}
 .adm .why{margin-bottom:.9rem}.adm .why p{white-space:pre-wrap}.adm .danger{color:#d64545}
+/* alignment: same width and edges as the top navigation */
+body .adm{max-width:1160px;padding:1rem 24px}
+.shell{margin:0}.adm .work{min-width:0}.adm .work>div>:first-child{margin-top:0}
+.adm .main .btn{justify-content:flex-start;width:100%}
+.adm .bar>.btn,.adm .head>.btn{min-height:2.9rem}.adm .bar>select,.adm .bar>input{min-height:2.9rem}
+.adm .year-courses{margin:0}.adm .year-courses select{width:100%;max-width:16rem}
+.adm .year-courses input[type=checkbox]{flex:none}.adm .year-courses label span{flex:1;text-align:start}
+@media(max-width:760px){.adm .main .btn{justify-content:center}.adm .main.bar{grid-template-columns:1fr}}
+/* the top bar and the side menu stay in place while the page scrolls */
+body:has(>main.adm)>nav{position:sticky;top:0;z-index:30;background:var(--bg)}
+.adm .main.bar{position:sticky;top:calc(78px + 1rem);z-index:25}
+.adm #msg{position:fixed;top:auto;bottom:1rem;inset-inline:1rem;max-width:32rem;margin:auto;z-index:40}
+@media(max-width:760px){
+  body:has(>main.adm)>nav{height:68px}
+  .shell{display:block}
+  .adm .main.bar{position:sticky;top:68px;display:flex;flex-wrap:nowrap;overflow-x:auto;margin-bottom:1rem}
+  .adm .main .btn{flex:1 0 auto;width:auto}
+}
