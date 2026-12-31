@@ -347,94 +347,139 @@ async function showQuestions(subject) {
     update();
   }
 
-  function exam(list) {
-    say("");
-    const picks = new Map();
-    const cards = list.map((q, i) => {
-      const options = q.choices.map((c) => button("option", c, () => {
-        picks.set(q, c);
-        options.forEach((o) => o.setAttribute("aria-pressed", o.textContent === c));
-      }));
-      return make("div", "card", el("small", "Question " + (i + 1)), el("h3", q.question), ...picture(q), make("div", "options", ...options));
-    });
-    const finish = button("btn start", "Finish exam", async () => {
-      const left = list.length - picks.size;
-      if (left && !finish.dataset.sure) {
-        finish.dataset.sure = 1;
-        return (finish.textContent = left + " unanswered. Press again to finish");
-      }
-      finish.disabled = true;
-      const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer }));
-      if (answers.length) {
-        const { error } = await db.from("attempts").insert(answers);
-        if (error) { finish.disabled = false; return say("Couldn't save your answers. Try again."); }
-        answers.forEach((a) => last.set(a.question_id, a.correct));
-      }
-      const score = answers.filter((a) => a.correct).length;
-      content.replaceChildren(
-        make("div", "card", el("h3", "Your result: " + score + " of " + list.length), button("btn", "New test", setup)),
-        ...list.map((q) => make("div", "card", el("h3", q.question), ...picture(q),
-          el("p", "Your answer: " + (picks.get(q) ?? "none") + (picks.get(q) === q.answer ? " ✓" : " ✗")),
-          el("p", "Correct answer: " + q.answer), ...(q.explanation ? [plain(q.explanation)] : []))));
-      scrollTo(0, 0);
-    });
-    content.replaceChildren(...cards, finish);
-    scrollTo(0, 0);
+  // ---------- Question display ----------
+  const badge = (i) => el("span", String.fromCharCode(65 + i));
+  const optionButton = (text, i, onclick) => {
+    const b = button("qopt", "", onclick);
+    b.append(badge(i), el("em", text));
+    return b;
+  };
+  const mark = (b, q, c, pick) => {
+    b.disabled = true;
+    if (c === q.answer) b.classList.add("right");
+    else if (c === pick) b.classList.add("wrong");
+  };
+  const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
+  const tags = (q) => make("div", "qtags", ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
+  // **bold** without innerHTML
+  const rich = (tag, cls, text) => make(tag, cls, ...text.split("**").map((t, i) => (i % 2 ? el("b", t) : t)));
+  // Lines that start with one of these emojis open a coloured section
+  const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
+  function explain(q) {
+    if (!q.explanation) return [];
+    const body = make("div", "xbody");
+    let section = body;
+    for (const line of q.explanation.split("\n").filter((l) => l.trim())) {
+      const kind = KINDS[Array.from(line.trim())[0]];
+      if (kind) {
+        section = make("section", "xsec " + kind, rich("h4", "", line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")));
+        body.append(section);
+      } else section.append(rich("p", "", line));
+    }
+    const box = make("details", "xbox", el("summary", "Explanation"), body);
+    box.open = true;
+    return [box];
   }
+  const answerList = (q, pick) => q.choices?.length
+    ? make("div", "options", ...q.choices.map((c, i) => { const b = optionButton(c, i); mark(b, q, c, pick); return b; }))
+    : el("p", "Answer: " + q.answer);
 
-  function play(list) {
-    let i = 0, score = 0;
-    const step = () => {
-      say("");
-      if (i === list.length) {
-        content.replaceChildren(make("div", "card", el("h3", "Session finished"),
-          el("p", "You got " + score + " of " + list.length + " right."), button("btn", "New test", setup)));
-        return;
-      }
-      const q = list[i];
+  // One question at a time, with the question boxes beside it (study and exam modes)
+  function run(list, study) {
+    let i = 0, sending = false;
+    const picks = new Map(), flags = new Set(), results = new Map();
+    const done = (q) => (study ? results.has(q) : picks.has(q));
+    const go = (n) => { i = n; say(""); draw(); scrollTo(0, 0); };
+    function draw(confirming) {
+      const q = list[i], shown = study && results.has(q);
       const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
-      const answer = el("p", q.answer);
-      answer.className = "answer";
-      const marks = make("div", "");
-      answer.hidden = marks.hidden = true;
-      for (const [label, correct] of [["I got it right", true], ["I got it wrong", false]]) {
-        marks.append(button("btn alt", label, async () => {
-          marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
-          if (await save(q, correct)) {
-            if (!content.contains(marks)) return;
-            score += correct;
-            i++;
-            step();
-          } else marks.querySelectorAll("button").forEach((b) => (b.disabled = false));
-        }));
-      }
-      const reveal = button("btn", "Show answer", () => { answer.hidden = marks.hidden = false; reveal.hidden = true; });
-      let body = [reveal, answer, marks];
+      let body;
       if (q.choices?.length) {
-        const next = button("btn", "Next", () => { i++; step(); });
-        next.hidden = true;
-        const after = plain(q.explanation || "Correct answer: " + q.answer);
-        after.hidden = true;
-        const options = q.choices.map((c) => button("tab", c, async () => {
-          options.forEach((o) => (o.disabled = true));
-          if (!(await save(q, c === q.answer))) return options.forEach((o) => (o.disabled = false));
-          score += c === q.answer;
-          options[q.choices.indexOf(q.answer)]?.classList.add("right");
-          if (c !== q.answer) options[q.choices.indexOf(c)].classList.add("wrong");
-          after.hidden = next.hidden = false;
+        const opts = q.choices.map((c, n) => optionButton(c, n, async () => {
+          if (!study) { picks.set(q, c); return draw(); }
+          opts.forEach((o) => (o.disabled = true));
+          picks.set(q, c);
+          if (await save(q, c === q.answer)) results.set(q, c === q.answer);
+          else picks.delete(q);
+          if (content.contains(opts[0])) draw();
         }));
-        body = [make("div", "options", ...options), after, next];
+        opts.forEach((o, n) => {
+          o.setAttribute("aria-pressed", picks.get(q) === q.choices[n]);
+          if (shown) mark(o, q, q.choices[n], picks.get(q));
+        });
+        body = [make("div", "options", ...opts), ...(shown ? explain(q) : [])];
+      } else {
+        // Written question: reveal, then mark yourself
+        const marks = make("div", "marks", ...[["I got it right", true], ["I got it wrong", false]].map(([label, ok]) =>
+          button("btn alt", label, async () => {
+            marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
+            if (await save(q, ok)) results.set(q, ok);
+            if (content.contains(marks)) draw();
+          })));
+        const answer = make("div", "", el("p", "Answer: " + q.answer), ...explain(q), ...(shown ? [] : [marks]));
+        answer.hidden = !shown;
+        const reveal = button("btn", "Show answer", () => { answer.hidden = false; reveal.hidden = true; });
+        reveal.hidden = shown;
+        body = [reveal, answer];
       }
-      content.replaceChildren(make("div", "card",
-        el("small", "Question " + (i + 1) + " of " + list.length), bar, el("h3", q.question), ...picture(q), ...body,
-        button("chip", "End session", setup)));
-    };
-    step();
+      const flag = button("chip", flags.has(q) ? "🚩 Flagged" : "⚑ Flag question", () => { flags.has(q) ? flags.delete(q) : flags.add(q); draw(); });
+      const prev = button("btn alt", "Previous", () => go(i - 1));
+      prev.disabled = !i;
+      const next = button("btn", i === list.length - 1 ? "Finish" : "Next question", () => (i === list.length - 1 ? ask() : go(i + 1)));
+      next.disabled = !done(q);
+      const grid = make("div", "qgrid", ...list.map((x, n) => {
+        const state = !done(x) ? "" : !study ? "answered" : results.get(x) ? "right" : "wrong";
+        const b = button([state, flags.has(x) ? "flagged" : "", n === i ? "current" : ""].join(" "), String(n + 1), () => go(n));
+        b.setAttribute("aria-label", "Question " + (n + 1));
+        return b;
+      }));
+      const count = list.filter(done).length;
+      const side = confirming
+        ? [el("p", "Answered " + count + " of " + list.length + ". Flagged: " + flags.size + "."),
+           button("btn", "Submit now", submit), button("btn alt", "Back to questions", () => draw())]
+        : [button("btn", "Finish and submit", ask)];
+      content.replaceChildren(
+        make("div", "topline", el("span", "Question " + (i + 1) + " of " + list.length), el("span", study ? "📖 Study mode" : "⏱ Exam mode")),
+        bar,
+        make("div", "run",
+          make("div", "card", make("div", "qhead", tags(q), flag), ...stem(q), ...body, make("div", "qnav", prev, next)),
+          make("aside", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
+            el("small", (study ? "Green: correct. Red: wrong. " : "Shaded: answered. ") + "Flagged: " + flags.size), ...side)),
+        button("chip", "End session", setup));
+    }
+    const ask = () => { draw(true); content.querySelector(".side").scrollIntoView({ block: "nearest" }); };
+    async function submit() {
+      if (sending) return;
+      sending = true;
+      if (!study) {
+        const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer }));
+        if (answers.length) {
+          const { error } = await db.from("attempts").insert(answers);
+          if (error) { sending = false; return say("Couldn't save your answers. Try again."); }
+          answers.forEach((a) => last.set(a.question_id, a.correct));
+        }
+        list.forEach((q) => picks.has(q) && results.set(q, picks.get(q) === q.answer));
+      }
+      const score = list.filter((q) => results.get(q)).length;
+      content.replaceChildren(
+        make("div", "card result",
+          make("div", "score", el("b", Math.round((score / list.length) * 100) + "%"), el("small", score + " of " + list.length)),
+          button("btn", "New test", setup)),
+        ...list.map((q, n) => make("div", "card",
+          make("div", "qhead", el("strong", "Question " + (n + 1)), el("span", results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : "Not answered")),
+          ...stem(q), answerList(q, picks.get(q)), ...explain(q))));
+      scrollTo(0, 0);
+    }
+    go(0);
   }
+  const exam = (list) => run(list, false);
+  const play = (list) => run(list, true);
 
+  // Browse: every question with its answer and explanation, nothing is recorded
   function read(list) {
     say("");
-    content.replaceChildren(button("btn", "Back to setup", setup), ...list.map((q) => make("details", "card", el("summary", q.question), ...picture(q), ...(q.choices ?? []).map((c) => el("div", "• " + c)), el("p", "Answer: " + q.answer), ...(q.explanation ? [plain(q.explanation)] : []))));
+    content.replaceChildren(button("btn", "Back to setup", setup), ...list.map((q, n) => make("div", "card",
+      make("div", "qhead", el("strong", (n + 1) + " / " + list.length), tags(q)), ...stem(q), answerList(q), ...explain(q))));
     scrollTo(0, 0);
   }
 }
