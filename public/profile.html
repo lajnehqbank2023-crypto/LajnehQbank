@@ -1,21 +1,120 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Profile | Question Bank</title><link rel="icon" href="logo.png">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=8">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=13">
 </head><body class="student">
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth">Log in</a></span></nav>
 <div class="app"><aside>
 <a href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a class="on" href="profile.html">Profile</a></aside>
-<main><h1>Profile</h1><p id="msg" role="status">Loading…</p><div class="box" id="info"></div></main></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=8"></script>
+<main class="profile"><h1>Profile</h1><p id="msg" role="status">Loading…</p>
+  <section class="box who">
+    <div class="avatar"><span id="initial"></span><img id="photo" alt="Your profile picture" hidden></div>
+    <h2 id="name"></h2>
+    <div class="who-actions">
+      <label class="btn">Change picture<input id="file" type="file" accept="image/*" hidden></label>
+      <button type="button" class="btn alt" id="remove" hidden>Remove</button>
+    </div>
+  </section>
+  <section class="box"><h2>My details</h2><dl id="info"></dl></section>
+  <section class="box"><h2>Font size</h2>
+    <div class="sizes" id="sizes">
+      <button type="button" class="chip" data-size="small">Small</button>
+      <button type="button" class="chip" data-size="medium">Medium</button>
+      <button type="button" class="chip" data-size="large">Large</button>
+    </div>
+    <small>Saved on this device.</small>
+  </section>
+  <section class="box"><h2>Change password</h2>
+    <form id="password">
+      <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+      <label>New password<input type="password" name="next" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm new password<input type="password" name="again" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn">Update password</button>
+      <p id="pwmsg" role="status"></p>
+    </form>
+  </section>
+</main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=13"></script>
 <script>
 (async () => {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace("login.html");
+  const user = session.user;
+
+  // Font size
+  const sizes = [...$("sizes").children];
+  const markSize = () => sizes.forEach((b) => b.setAttribute("aria-pressed", b.dataset.size === (root.dataset.font || "medium")));
+  sizes.forEach((b) => (b.onclick = () => {
+    root.dataset.font = b.dataset.size;
+    try { localStorage.setItem("lajneh-font", b.dataset.size); } catch {}
+    markSize();
+  }));
+  markSize();
+
+  // Profile picture
+  const bucket = db.storage.from("avatars"), path = user.id + "/avatar.jpg";
+  const show = (url) => {
+    $("photo").hidden = $("remove").hidden = !url;
+    $("initial").hidden = !!url;
+    if (url) $("photo").src = url;
+  };
+  show(user.user_metadata?.avatar_url);
+  $("file").onchange = async () => {
+    const file = $("file").files[0];
+    $("file").value = "";
+    if (!file) return;
+    say("Uploading picture…");
+    try {
+      // Crop to a square and shrink before uploading
+      const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+      const canvas = Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+      canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+      const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+      const up = await bucket.upload(path, blob, { upsert: true, contentType: "image/jpeg" });
+      if (up.error) throw up.error;
+      const url = bucket.getPublicUrl(path).data.publicUrl + "?t=" + Date.now();
+      const { error } = await db.auth.updateUser({ data: { avatar_url: url } });
+      if (error) throw error;
+      show(url);
+      say("Picture saved.");
+    } catch {
+      say("Couldn't save the picture. Try a JPG or PNG image.");
+    }
+  };
+  $("remove").onclick = async () => {
+    const gone = await bucket.remove([path]);
+    const { error } = gone.error ? gone : await db.auth.updateUser({ data: { avatar_url: null } });
+    if (!error) show(null);
+    say(error ? "Couldn't remove the picture. Try again." : "Picture removed.");
+  };
+
+  // Password
+  $("password").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target, out = (t) => ($("pwmsg").textContent = t);
+    const { current, next, again } = Object.fromEntries(new FormData(form));
+    if (next !== again) return out("The new passwords don't match.");
+    const submit = form.querySelector("button");
+    submit.disabled = true;
+    out("Updating…");
+    const who = user.email ? { email: user.email } : { phone: user.phone };
+    const check = await db.auth.signInWithPassword({ ...who, password: current });
+    if (check.error) out("Couldn't confirm your current password. Check it and try again.");
+    else {
+      const { error } = await db.auth.updateUser({ password: next });
+      if (error) out("Couldn't update the password: " + error.message);
+      else { form.reset(); out("Password updated."); }
+    }
+    submit.disabled = false;
+  };
+
+  // Details
   const { data: p, error } = await db.from("profiles").select("full_name,year,phone,email").maybeSingle();
+  $("name").textContent = p?.full_name || "Student";
+  $("initial").textContent = (p?.full_name || user.email || "S").trim().charAt(0).toUpperCase();
   if (error) return say("Couldn't load your profile. Refresh to try again.");
   say(p ? "" : "No profile details yet.");
   for (const [label, value] of [["Name", p?.full_name], ["Year", p?.year], ["Phone", p?.phone], ["Email", p?.email]])
-    if (value) $("info").append(el("p", label + ": " + value));
+    if (value) $("info").append(el("dt", label), el("dd", value));
 })();
 </script></body></html>
