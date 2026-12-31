@@ -222,9 +222,18 @@ let latest;
 async function showQuestions(subject) {
   latest = subject.id;
   say("Loading questions…");
+  const readAll = async (query) => {
+    const data = [];
+    for (;;) {
+      const page = await query().range(data.length, data.length + 999);
+      if (page.error) return page;
+      data.push(...page.data);
+      if (page.data.length < 1000) return { data };
+    }
+  };
   const [qs, at] = await Promise.all([
-    db.from("questions").select("*").eq("subject_id", subject.id).order("id"),
-    db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false }),
+    readAll(() => db.from("questions").select("*").eq("subject_id", subject.id).order("id")),
+    readAll(() => db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false })),
   ]);
   if (latest !== subject.id) return;
   if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
@@ -302,14 +311,14 @@ async function showQuestions(subject) {
       update();
     });
 
-    const number = Object.assign(document.createElement("input"), { type: "number", min: 1, max: 100, value: state.count, inputMode: "numeric" });
+    const number = Object.assign(document.createElement("input"), { type: "number", min: 1, placeholder: "Type a number", value: state.count, inputMode: "numeric" });
     number.setAttribute("aria-label", "Number of questions");
     number.oninput = () => { state.count = Number(number.value); update(); };
     const available = el("small", "");
     const presets = make("div", "presets", ...[10, 20, 40, 100].map((n) => button("chip", String(n), () => { number.value = state.count = n; update(); })));
     const start = button("btn start", "Start", () => {
       if (state.mode === "browse") return read(pool());
-      const list = pool().sort(() => Math.random() - 0.5).slice(0, Math.min(Math.max(1, Math.floor(state.count) || 10), 100));
+      const list = pool().sort(() => Math.random() - 0.5).slice(0, Math.max(1, Math.floor(state.count) || 10));
       state.mode === "exam" ? exam(list) : play(list);
     });
     // Questions without topics stay in while every box is ticked
@@ -323,19 +332,19 @@ async function showQuestions(subject) {
         r.row.classList.toggle("empty", !n);
       }
       const n = pool().length;
-      available.textContent = n + " available · up to 100 per test";
+      available.textContent = n + " available · type any number";
       presets.childNodes.forEach((c) => c.setAttribute("aria-pressed", Number(c.textContent) === state.count));
       const box = number.closest(".part");
       if (box) box.hidden = state.mode === "browse";
       start.disabled = !n;
-      start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test · " + Math.min(n, Math.max(1, Math.floor(state.count) || 10), 100) + " questions";
+      start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test · " + Math.min(n, Math.max(1, Math.floor(state.count) || 10)) + " questions";
     };
 
     content.replaceChildren(make("div", "card setup",
-      el("h2", "Build your test"), el("p", subject.name),
+      el("h2", "Build your test"), make("p", "coursename", subject.name),
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
-      ...(rows.length ? [make("section", "part", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
+      ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
       part("Number of questions", make("div", "countrow", number, presets), available),
       part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
       start));
