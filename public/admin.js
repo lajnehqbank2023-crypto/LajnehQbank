@@ -38,7 +38,7 @@ async function loadRows() {
   catch { return say("Couldn't load questions."); }
   const topics = [...new Set(rows.map((q) => q.topic).filter(Boolean))].sort();
   const keep = $("topic").value;
-  $("topic").replaceChildren(new Option("All subjects", ""), ...topics.map((t) => new Option(t)));
+  $("topic").replaceChildren(new Option("All lectures", ""), ...topics.map((t) => new Option(t)));
   if (topics.includes(keep)) $("topic").value = keep;
   $("topics").replaceChildren(...topics.map((t) => new Option(t)));
   boxes.clear();
@@ -72,13 +72,51 @@ function draw() {
   $("pageNo").textContent = "Page " + (page + 1) + " of " + pages;
   $("prev").disabled = !page; $("next").disabled = page >= pages - 1;
   $("rows").replaceChildren(...found.slice(page * 50, page * 50 + 50).map((q) => {
-    if (boxes.has(q)) return boxes.get(q);
-    const box = el("details", ""); box.className = "box";
-    box.append(el("summary", (hiddenFromStudents(q) ? "⚠️ " : "") + (q.exam ? "[" + EXAMS.find(([v]) => v === q.exam)?.[1] + "] " : "") + q.question));
-    box.ontoggle = () => { if (box.open && box.children.length === 1) box.append(editor(q)); };
-    boxes.set(q, box);
-    return box;
+    if (!boxes.has(q)) boxes.set(q, card(q));
+    return boxes.get(q);
   }));
+  $("open").href = "subjects.html?s=" + course();
+}
+
+const node = (tag, cls, text = "") => Object.assign(el(tag, text), { className: cls, dir: "auto" });
+const letter = (i) => String.fromCharCode(65 + i);
+async function remove(q) {
+  if (!confirm("Delete this question?")) return;
+  const { error } = await db.from("questions").delete().eq("id", q.id);
+  if (!fail(error)) { say("Deleted."); loadRows(); }
+}
+function card(q) {
+  const box = node("article", "box qcard");
+  const show = () => {
+    const exam = q.exam && EXAMS.find(([v]) => v === q.exam)?.[1];
+    const tags = node("div", "tags");
+    tags.append(...[hiddenFromStudents(q) && "⚠️ Hidden", exam, q.topic || "General", q.years?.length && "Past years: " + q.years.join(", ")].filter(Boolean).map((t) => node("span", "pill", t)));
+    const list = node("div", "choices");
+    list.append(...q.choices.map((c, i) => {
+      const item = node("div", c === q.answer ? "choice right" : "choice");
+      item.append(node("b", "", letter(i)), node("span", "", c));
+      return item;
+    }));
+    box.replaceChildren(tags, node("p", "stem", q.question));
+    if (q.image?.startsWith("https://")) box.append(Object.assign(node("img", "qpic"), { src: q.image, alt: "Question picture", loading: "lazy" }));
+    box.append(q.choices.length ? list : node("p", "choice right", q.answer || "No answer yet"));
+    if (q.explanation) {
+      const more = node("details", "why");
+      more.append(el("summary", "Explanation"), node("p", "", q.explanation.replaceAll("**", "")));
+      box.append(more);
+    }
+    const bar = node("div", "bar"), edit = node("button", "btn alt", "Edit"), del = node("button", "btn alt danger", "Delete");
+    edit.onclick = () => {
+      const cancel = node("button", "btn alt", "Cancel");
+      cancel.onclick = show;
+      box.replaceChildren(editor(q), cancel);
+    };
+    del.onclick = () => remove(q);
+    bar.append(edit, del);
+    box.append(bar);
+  };
+  show();
+  return box;
 }
 
 // One form for both adding and editing
@@ -90,15 +128,28 @@ function editor(q) {
     const wrap = el("label", label); wrap.append(input); form.append(wrap);
     return input;
   };
-  const topic = field("Subject (pick one or type a new one)", "input", q?.topic ?? $("topic").value);
+  const topic = field("Lecture (pick one or type a new one)", "input", q?.topic ?? $("topic").value);
   topic.setAttribute("list", "topics"); topic.required = true;
   const exam = field("Exam", "select", "");
   exam.append(...examOptions());
   exam.value = q?.exam ?? "";
   const stem = field("Question", "textarea", q?.question ?? ""); stem.required = true;
-  const choices = field("Choices, one per line. Put * before the correct one", "textarea",
-    (q?.choices ?? []).map((c) => (c === q.answer ? "*" : "") + c).join("\n"));
-  choices.rows = 5;
+  const group = node("fieldset", ""), grid = node("div", "choices"), radio = crypto.randomUUID();
+  const addChoice = (text = "", right = false) => {
+    const row = node("div", "choice edit"), mark = el("input", ""), letterBox = el("label", ""), input = el("input", "");
+    Object.assign(mark, { type: "radio", name: radio, checked: right });
+    Object.assign(input, { value: text, dir: "auto", placeholder: "Choice " + letter(grid.children.length) });
+    input.setAttribute("aria-label", input.placeholder);
+    letterBox.title = "Mark as the correct answer";
+    letterBox.append(mark, el("b", letter(grid.children.length)));
+    row.append(letterBox, input);
+    grid.append(row);
+  };
+  (q?.choices.length ? q.choices : ["", "", "", ""]).forEach((c) => addChoice(c, !!q && c === q.answer));
+  const more = node("button", "btn alt", "+ Add choice");
+  more.type = "button"; more.onclick = () => addChoice();
+  group.append(el("legend", "Choices: click a letter to mark the correct answer"), grid, more);
+  form.append(group);
   const written = field("Written answer (only when there are no choices)", "textarea", q && !q.choices.length ? q.answer : "");
   const explanation = field("Explanation", "textarea", q?.explanation ?? "");
   const years = field("Years, e.g. 2023, 2024", "input", (q?.years ?? []).join(", "));
@@ -108,22 +159,17 @@ function editor(q) {
   const save = el("button", "Save"); save.className = "btn"; form.append(save);
   if (q) {
     const del = el("button", "Delete"); del.type = "button"; del.className = "btn alt"; form.append(" ", del);
-    del.onclick = async () => {
-      if (!confirm("Delete this question?")) return;
-      const { error } = await db.from("questions").delete().eq("id", q.id);
-      if (!fail(error)) { say("Deleted."); loadRows(); }
-    };
+    del.onclick = () => remove(q);
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (!course()) return say("Add a course first.");
-    const lines = choices.value.split("\n").map((l) => l.trim()).filter(Boolean);
-    const marked = lines.filter((l) => l.startsWith("*"));
-    const list = lines.map((l) => l.replace(/^\*\s*/, ""));
-    const answer = list.length ? (marked[0]?.replace(/^\*\s*/, "") ?? "") : written.value.trim();
+    const filled = [...grid.children].map((r) => ({ text: r.querySelector("input:not([type=radio])").value.trim(), right: r.querySelector("[type=radio]").checked })).filter((c) => c.text);
+    const list = filled.map((c) => c.text);
+    const answer = list.length ? (filled.find((c) => c.right)?.text ?? "") : written.value.trim();
     const note = review.value.trim() || null;
-    if (marked.length > 1 || list.length === 1 && !answer) return say("Mark exactly one correct choice with *.");
-    if (!answer && !note) return say("Add the correct answer, or write a review note to keep it hidden.");
+    if (new Set(list).size !== list.length) return say("Two choices have the same text.");
+    if (!answer && !note) return say("Mark the correct answer, or write a review note to keep it hidden.");
     save.disabled = true;
     let link = image.value.trim() || null;
     if (file.files[0]) {
@@ -214,7 +260,7 @@ $("export").onclick = async () => {
   }
   say("Exported " + all.length + " questions.");
 };
-$("course").onchange = () => { $("courseForm").hidden = true; view("list"); loadRows(); };
+$("course").onchange = () => { $("courseForm").hidden = true; $("topic").value = ""; view("list"); loadRows(); };
 let editing = null;
 function courseForm(c) {
   const form = $("courseForm"), same = !form.hidden && editing === (c?.id ?? null);
@@ -331,7 +377,7 @@ $("importExam").append(...examOptions());
 $("bulkExam").append(...examOptions());
 $("doExam").onclick = async () => {
   const topic = $("topic").value;
-  if (!topic) return say("Choose a subject in the list first.");
+  if (!topic) return say("Choose a lecture first.");
   const label = $("bulkExam").selectedOptions[0].text;
   if (!confirm(`Set "${label}" for every question in "${topic}"?`)) return;
   const { error } = await db.from("questions").update({ exam: $("bulkExam").value }).eq("subject_id", course()).eq("topic", topic);
@@ -339,8 +385,8 @@ $("doExam").onclick = async () => {
 };
 $("doRename").onclick = async () => {
   const from = $("topic").value, to = $("rename").value.trim();
-  if (!from || !to) return say("Choose a subject and type its new name.");
-  if (to !== from && rows.some((q) => q.topic === to) && !confirm(`"${to}" already exists. Merge the two subjects?`)) return;
+  if (!from || !to) return say("Choose a lecture and type its new name.");
+  if (to !== from && rows.some((q) => q.topic === to) && !confirm(`"${to}" already exists. Merge the two lectures?`)) return;
   const { error } = await db.from("questions").update({ topic: to }).eq("subject_id", course()).eq("topic", from);
   if (!fail(error)) { $("rename").value = ""; say("Renamed."); loadRows(); }
 };
@@ -352,5 +398,5 @@ $("doRename").onclick = async () => {
   if (error || !data) return say("This account doesn't have admin access.");
   say(""); $("panel").hidden = false;
   await loadCourses();
-  section("analytics");
+  section("content");
 })();
