@@ -247,3 +247,25 @@ nav span a:hover,nav #auth:hover,nav span a[aria-current="page"]{border-color:va
 .score{width:140px;height:140px;margin:0 auto 20px;border-radius:50%;border:10px solid color-mix(in srgb,var(--cyan) 35%,transparent);display:grid;place-content:center}
 .score b{font-size:32px}
 @media (max-width:860px){.run{grid-template-columns:1fr}.side{position:static;order:-1}}
+
+/* ---------- Build your test: one column, equal widths ---------- */
+.setup h2{margin:0}
+.setup>p{margin:4px 0 0;color:var(--muted)}
+.setup .part{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.setup .part h3{margin:0 0 12px;font-size:1rem}
+.setup .options-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0}
+.setup .option{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:52px;padding:10px 12px;text-align:center}
+.setup .option small{margin-top:4px;color:var(--muted);line-height:1.5}
+.setup .option[aria-pressed="true"],.setup .presets .chip[aria-pressed="true"]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,var(--field))}
+.parthead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.setup .parthead h3{margin:0}
+.setup .subject{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;padding:11px 4px}
+.setup .subject[hidden]{display:none}
+.setup .subject input{width:18px;height:18px;margin:0;accent-color:var(--cyan)}
+.setup .subject b{text-align:end;white-space:nowrap}
+.countrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.countrow .presets{display:contents}
+.setup .countrow input,.setup .countrow .chip{box-sizing:border-box;width:100%;min-width:0;height:48px;padding:0 8px;text-align:center}
+.setup .part>small{display:block;margin-top:8px;color:var(--muted);text-align:center}
+.setup .start{width:100%;margin-top:24px}
+@media (max-width:560px){.countrow{grid-template-columns:repeat(4,minmax(0,1fr))}.setup .countrow input{grid-column:1/-1}}
