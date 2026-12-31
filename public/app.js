@@ -495,7 +495,7 @@ async function showQuestions(subject) {
         bar,
         make("div", "run",
           make("div", "card", make("div", "qhead", tags(q), flag), ...stem(q), ...body, make("div", "qnav", prev, next)),
-          make("aside", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
+          make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
             el("small", (study ? "Green: correct. Red: wrong. " : "Shaded: answered. ") + "Flagged: " + flags.size), ...side)),
         button("chip", "End session", setup));
     }
