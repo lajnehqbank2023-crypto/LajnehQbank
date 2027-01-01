@@ -715,12 +715,12 @@ async function usedNumbers(courseId) {
 
 $("copyPrompt").onclick = async () => {
   try {
+    const c = courses.find((x) => x.id === course());
+    if (!c) throw new Error("choose the course first (More, then New course if it is new)");
     // Years 1 to 3 share one prompt. Other courses get theirs when it is added here
     if (!["year-1", "year-2", "year-3"].includes(c.level)) throw new Error(c.level ? "no prompt for " + c.level + " courses yet" : "set the course level first (More, then Edit course)");
     const res = await fetch("prompt.txt", { cache: "no-store" });
     if (!res.ok) throw new Error("prompt.txt is missing from the site");
-    const c = courses.find((x) => x.id === course());
-    if (!c) throw new Error("choose the course first (More, then New course if it is new)");
     // Pictures added by hand have no number, so the count of the course's pictures counts too
     const pictures = new Set((await imageRows("%", c.id)).map((q) => q.image)).size;
     const next = Math.max(pictures, ...(await usedNumbers(c.id))) + 1;
