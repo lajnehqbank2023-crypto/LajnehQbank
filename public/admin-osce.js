@@ -23,7 +23,8 @@
       row.append(title, el("p", [SUBJECTS[s.subject], s.type, s.yield + " yield", s.hidden ? "Hidden" : "Visible"].join(" | ")),
         button("Edit", "btn alt", () => {
           editing = s.id;
-          for (const k of ["subject", "type", "level", "yield", "title", "about"]) f[k].value = s[k];
+          for (const k of ["subject", "type", "level", "yield", "title", "about", "task", "explanation"]) f[k].value = s[k];
+          f.extra.value = s.extra.map((x) => x.q + " | " + x.a).join("\n");
           f.checklist.value = s.checklist.join("\n");
           f.hidden.checked = s.hidden;
           $("osceHeading").textContent = "Edit station";
@@ -48,7 +49,14 @@
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
+    const lines = f.extra.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    const extra = lines.map((line) => {
+      const [q, ...a] = line.split("|");
+      return { q: q.trim(), a: a.join("|").trim() };
+    });
+    if (extra.some((x) => !x.q || !x.a)) return note("Each additional question needs this form: question | answer");
     const station = {
+      extra, task: f.task.value.trim(), explanation: f.explanation.value.trim(),
       subject: f.subject.value, type: f.type.value.trim(), level: Number(f.level.value), yield: f.yield.value,
       title: f.title.value.trim(), about: f.about.value.trim(), hidden: f.hidden.checked,
       checklist: f.checklist.value.split("\n").map((x) => x.trim()).filter(Boolean),
