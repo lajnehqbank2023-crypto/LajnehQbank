@@ -272,20 +272,22 @@ async function showQuestions(subject) {
   };
   const button = (cls, text, onclick) => Object.assign(make("button", cls, text), { type: "button", onclick });
   const plain = (t) => make("p", "answer", t.replaceAll("**", ""));
-  // Fixed 4:3 frame: the whole picture always shows; drag the bottom-right corner to resize
+  // The picture shows at its own size (shrunk only to fit the screen); drag the bottom-right corner to enlarge
   const zoomable = (src) => {
     const img = Object.assign(make("img", ""), { src, alt: "Question picture", draggable: false });
-    img.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+    img.style.cssText = "display:block;max-width:100%;height:auto;border-radius:8px";
     const handle = button("", "⤡", null);
     handle.setAttribute("aria-label", "Resize picture");
     handle.style.cssText = "position:absolute;right:0;bottom:0;width:40px;height:40px;padding:0;border:0;border-radius:10px 0 8px 0;background:rgba(8,27,43,.75);color:#fff;font-size:22px;cursor:nwse-resize;touch-action:none";
     const box = make("div", "", img, handle);
-    box.style.cssText = "position:relative;width:min(100%,460px);aspect-ratio:4/3;background:rgba(128,128,128,.12);border-radius:8px";
+    box.style.cssText = "position:relative;width:fit-content;max-width:100%";
     const frame = make("div", "", box);
     frame.style.cssText = "overflow-x:auto;max-width:100%;margin:12px 0";
-    // From the normal size up to three times the available width
+    // From its own size up to three times the available width
     const resize = (width) => {
-      const base = Math.min(frame.clientWidth, 460);
+      const base = Math.min(frame.clientWidth, img.naturalWidth);
+      box.style.maxWidth = "none";
+      img.style.width = "100%";
       box.style.width = Math.min(Math.max(width, base), frame.clientWidth * 3) + "px";
       frame.scrollLeft = frame.scrollWidth;
     };
@@ -293,11 +295,11 @@ async function showQuestions(subject) {
     handle.onpointerdown = (e) => {
       e.preventDefault();
       handle.setPointerCapture(e.pointerId);
-      start = { x: e.clientX, y: e.clientY, width: box.offsetWidth };
+      start = { x: e.clientX, y: e.clientY, width: box.offsetWidth, ratio: box.offsetWidth / box.offsetHeight };
     };
     handle.onpointermove = (e) => {
       if (!start) return;
-      const dx = e.clientX - start.x, dy = ((e.clientY - start.y) * 4) / 3;
+      const dx = e.clientX - start.x, dy = (e.clientY - start.y) * start.ratio;
       // Follow the larger movement, so dragging down alone also works on phones
       resize(start.width + (Math.abs(dx) > Math.abs(dy) ? dx : dy));
     };
