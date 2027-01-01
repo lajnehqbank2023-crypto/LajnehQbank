@@ -22,12 +22,20 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 const say = (text) => ($("msg").textContent = text);
 
+// OSCE link under "My courses" in the side menu of every student page
+const coursesLink = document.querySelector('aside a[href="subjects.html"]');
+if (coursesLink && !document.querySelector('aside a[href="osce.html"]')) {
+  const osce = Object.assign(el("a", "OSCE"), { href: "osce.html" });
+  if (location.pathname.includes("osce")) osce.className = "on";
+  coursesLink.after(osce);
+}
+
 (async () => {
   const { data: { session } } = await db.auth.getSession();
   if (session) {
     document.querySelector("nav a")?.setAttribute("href", "dashboard.html");
     const space = Object.assign(document.createElement("a"), { href: "dashboard.html", textContent: "Student Space" });
-    if (/dashboard|profile/.test(location.pathname)) space.setAttribute("aria-current", "page");
+    if (/dashboard|profile|osce/.test(location.pathname)) space.setAttribute("aria-current", "page");
     $("auth").before(space, " ");
     $("auth").textContent = "Log out";
     db.rpc("is_admin").then(({ data }) => {
