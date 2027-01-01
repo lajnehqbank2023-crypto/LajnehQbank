@@ -466,7 +466,7 @@ async function showQuestions(subject) {
   const badge = (i) => el("span", String.fromCharCode(65 + i));
   const optionButton = (text, i, onclick) => {
     const b = button("qopt", "", onclick);
-    b.append(badge(i), el("em", text));
+    b.append(badge(i), el("em", text.replaceAll("**", "")));
     return b;
   };
   const mark = (b, q, c, pick) => {
@@ -481,22 +481,50 @@ async function showQuestions(subject) {
     b.style.backgroundImage = `linear-gradient(to right, ${fill} ${percent}%, transparent ${percent}%)`;
     b.append(Object.assign(el("b", percent + "%"), { style: "margin-inline-start:auto;padding-inline-start:12px" }));
   };
-  const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
+  const stem = (q) => [el("div", noStars(q.question)), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
   const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
   const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
-  const rich = (tag, cls, text) => make(tag, cls, ...text.split(/(\*\*.+?\*\*|==.+?==)/).map((t) => (/^\*\*.+\*\*$/.test(t) ? el("b", t.slice(2, -2)) : /^==.+==$/.test(t) ? el("mark", t.slice(2, -2)) : t)));
+  const noStars = (t) => String(t).replaceAll("**", "");
+  const inline = (text) => text.split(/(\*\*.+?\*\*|==.+?==)/).map((t) =>
+    /^\*\*.+\*\*$/.test(t) ? make("b", "", ...inline(t.slice(2, -2))) : /^==.+==$/.test(t) ? make("mark", "", ...inline(t.slice(2, -2))) : noStars(t));
+  const rich = (tag, cls, text) => make(tag, cls, ...inline(text));
+  // Lines like "| a | b |" become a table; the first row is the header
+  const table = (rows) => {
+    const cells = rows.map((r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim()))
+      .filter((r) => !r.every((c) => /^:?-+:?$/.test(c)));
+    return make("div", "xtable", make("table", "", ...cells.map((r, i) => make("tr", "", ...r.map((c) => rich(i ? "td" : "th", "", c))))));
+  };
   // Lines that start with one of these emojis open a coloured section
   const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
   if (!document.getElementById("xstyle")) document.head.append(Object.assign(el("style", `
-.xsec.warn{border:3px solid #dc2626!important;background:rgba(220,38,38,.12)!important;border-radius:10px;padding:10px 14px;width:100%;box-sizing:border-box}
+.xsec.warn{border:2px solid #7f0000!important;background:#b80000!important;color:#fff!important;border-radius:10px;padding:12px 16px;width:100%;box-sizing:border-box;font-weight:600;animation:xpulse 1.8s ease-in-out infinite}
+.xsec.warn *{color:#fff!important}
+.xsec.warn mark{color:#1b1b1b!important}
+@keyframes xpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,0,0,.6)}50%{box-shadow:0 0 0 7px rgba(220,0,0,0)}}
+@media (prefers-reduced-motion:reduce){.xsec.warn{animation:none}}
+.xsec.src{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin:14px 0 0!important;font-size:.72rem;line-height:1.5;opacity:.55}
+.xsec.src h4{font-size:inherit!important;margin:0!important;color:inherit!important;background:none!important}
+.xbody .xsec.src p{margin:0!important;font-size:inherit!important;opacity:1}
+.xbody{font-size:1.05rem;line-height:1.8}
+.xbody p,.xbody li{font-size:inherit!important;line-height:inherit!important;margin:6px 0;opacity:1!important}
+.xbody .xsec:not(.src) h4{font-size:1.1rem!important;font-weight:700;margin:0 0 6px}
+.xbody .xtable table{font-size:1rem;line-height:1.6}
 .xbody mark{background:#fde68a;color:#1b1b1b;border-radius:3px;padding:0 3px}
-.xbody .xref{font-size:.75rem;opacity:.55;margin-top:-6px}`), { id: "xstyle" }));
+.xtable{overflow-x:auto;margin:10px 0}
+.xtable table{border-collapse:collapse;width:100%;font-size:.9rem}
+.xtable th,.xtable td{border:1px solid rgba(128,128,128,.4);padding:7px 10px;text-align:start;vertical-align:top}
+.xtable th{background:rgba(8,127,131,.14)}`), { id: "xstyle" }));
   function explain(q) {
     if (!q.explanation) return [];
     const body = make("div", "xbody");
     let section = body;
+    let rows = [];
+    const flush = () => { if (rows.length) section.append(table(rows)); rows = []; };
     for (const line of q.explanation.split("\n").filter((l) => l.trim())) {
+      if (line.trim().startsWith("|")) { rows.push(line.trim()); continue; }
+      flush();
+      if (line.trim().startsWith("↳")) continue; // sources are listed once, at the end
       const picLine = line.trim().match(/^\[pic:(https:\/\/[^\]\s]+)\]$/);
       if (picLine) {
         section.append(Object.assign(el("img", ""), { src: picLine[1], alt: "Illustration", loading: "lazy", style: "display:block;max-width:100%;height:auto;margin:10px 0;border-radius:8px" }));
@@ -507,8 +535,9 @@ async function showQuestions(subject) {
       if (kind) {
         section = make("section", "xsec " + kind, rich("h4", "", line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")));
         body.append(section);
-      } else section.append(rich("p", line.trim().startsWith("↳") ? "xref" : "", line));
+      } else section.append(rich("p", "", line));
     }
+    flush();
     const box = make("details", "xbox", el("summary", "Explanation"), body);
     box.open = true;
     return [box];
@@ -540,7 +569,7 @@ async function showQuestions(subject) {
       toggle.textContent = opened.has(n) ? "Hide answer" : "👁 Reveal answer";
     };
     sync();
-    const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + p.ask)] : []), box, toggle);
+    const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + noStars(p.ask))] : []), box, toggle);
     part.style.margin = "18px 0";
     return part;
   }));
@@ -601,7 +630,7 @@ async function showQuestions(subject) {
             typed.some((t) => t?.trim()) ? picks.set(q, typed) : picks.delete(q);
             refresh();
           };
-          const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + p.ask)] : []), input);
+          const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + noStars(p.ask))] : []), input);
           part.style.margin = "18px 0";
           return part;
         });
@@ -688,7 +717,7 @@ async function showQuestions(subject) {
             yours.append(Object.assign(make("div", "", picks.get(q)?.[k]?.trim() || "No answer"), { dir: "auto" }));
             yours.firstChild.style.whiteSpace = "pre-wrap";
             yours.style.cssText += ";background:transparent;border-color:rgba(128,128,128,.5)";
-            return make("div", "", ...(p.ask ? [el("h4", k + 1 + ") " + p.ask)] : []),
+            return make("div", "", ...(p.ask ? [el("h4", k + 1 + ") " + noStars(p.ask))] : []),
               el("strong", "Your answer"), yours, el("strong", "Correct answer"), answerBox(p.lines));
           });
           if (picks.has(q)) {
