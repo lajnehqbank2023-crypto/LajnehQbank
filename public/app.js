@@ -243,6 +243,16 @@ async function showQuestions(subject) {
   ]);
   if (latest !== subject.id) return;
   if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
+  // How many answers each choice got, from all students (no names)
+  const { data: counts } = await db.rpc("choice_stats", { p_subject: subject.id });
+  if (latest !== subject.id) return;
+  const stats = new Map();
+  const tally = (id, choice, n = 1) => {
+    if (!choice) return;
+    if (!stats.has(id)) stats.set(id, new Map());
+    stats.get(id).set(choice, (stats.get(id).get(choice) ?? 0) + n);
+  };
+  for (const r of counts ?? []) tally(r.question_id, r.choice, Number(r.n));
   const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
   // Each question's newest result: true, false, or undefined when unsolved
   const last = new Map();
@@ -274,9 +284,9 @@ async function showQuestions(subject) {
   const fits = (q) => inExam(q) && progress[state.progress](q);
   setup();
 
-  async function save(q, correct) {
-    const { error } = await db.from("attempts").insert({ question_id: q.id, correct });
-    if (!error) last.set(q.id, correct);
+  async function save(q, correct, choice) {
+    const { error } = await db.from("attempts").insert({ question_id: q.id, correct, choice });
+    if (!error) { last.set(q.id, correct); tally(q.id, choice); }
     say(error ? "Couldn't save your answer. Try again." : "Saved to your progress.");
     return !error;
   }
@@ -383,6 +393,13 @@ async function showQuestions(subject) {
     b.disabled = true;
     if (c === q.answer) b.classList.add("right");
     else if (c === pick) b.classList.add("wrong");
+    const votes = stats.get(q.id);
+    const total = (q.choices ?? []).reduce((n, x) => n + (votes?.get(x) ?? 0), 0);
+    if (!total) return;
+    const percent = Math.round((100 * (votes.get(c) ?? 0)) / total);
+    const fill = c === q.answer ? "rgba(22,163,74,.22)" : c === pick ? "rgba(220,38,38,.18)" : "rgba(128,128,128,.18)";
+    b.style.backgroundImage = `linear-gradient(to right, ${fill} ${percent}%, transparent ${percent}%)`;
+    b.append(Object.assign(el("b", percent + "%"), { style: "margin-inline-start:auto;padding-inline-start:12px" }));
   };
   const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
   const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
@@ -410,6 +427,16 @@ async function showQuestions(subject) {
     ? make("div", "options", ...q.choices.map((c, i) => { const b = optionButton(c, i); mark(b, q, c, pick); return b; }))
     : el("p", "Answer: " + q.answer);
 
+  // Colour key under the question boxes
+  function legend(study, flagged) {
+    const item = (color, text) => make("span", "", Object.assign(el("i", ""), {
+      style: `display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;border:1px solid ${color};background:color-mix(in srgb, ${color} 15%, transparent)` }), text);
+    const box = make("div", "", ...(study ? [item("#16a34a", "Correct"), item("#dc2626", "Wrong")] : [item("#0891b2", "Answered")]),
+      item("#9ca3af", "Not answered"), make("span", "", "🚩 Flagged (" + flagged + ")"));
+    box.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;margin:10px 0";
+    return box;
+  }
+
   // One question at a time, with the question boxes beside it (study and exam modes)
   function run(list, study) {
     let i = 0, sending = false;
@@ -425,7 +452,7 @@ async function showQuestions(subject) {
           if (!study) { picks.set(q, c); return draw(); }
           opts.forEach((o) => (o.disabled = true));
           picks.set(q, c);
-          if (await save(q, c === q.answer)) results.set(q, c === q.answer);
+          if (await save(q, c === q.answer, c)) results.set(q, c === q.answer);
           else picks.delete(q);
           if (content.contains(opts[0])) draw();
         }));
@@ -470,7 +497,7 @@ async function showQuestions(subject) {
         make("div", "run",
           make("div", "card", make("div", "qhead", tags(q), flag), ...stem(q), ...body, make("div", "qnav", prev, next)),
           make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
-            el("small", (study ? "Green: correct. Red: wrong. " : "Shaded: answered. ") + "Flagged: " + flags.size), ...side)),
+            legend(study, flags.size), ...side)),
         button("chip", "End session", setup));
     }
     const ask = () => { draw(true); content.querySelector(".side").scrollIntoView({ block: "nearest" }); };
@@ -478,11 +505,11 @@ async function showQuestions(subject) {
       if (sending) return;
       sending = true;
       if (!study) {
-        const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer }));
+        const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer, choice: c }));
         if (answers.length) {
           const { error } = await db.from("attempts").insert(answers);
           if (error) { sending = false; return say("Couldn't save your answers. Try again."); }
-          answers.forEach((a) => last.set(a.question_id, a.correct));
+          answers.forEach((a) => { last.set(a.question_id, a.correct); tally(a.question_id, a.choice); });
         }
         list.forEach((q) => picks.has(q) && results.set(q, picks.get(q) === q.answer));
       }
