@@ -5,8 +5,21 @@ const hiddenFromStudents = (q) => q.review !== null || (q.image !== null && !q.i
 const EXAMS = [["", "No exam type"], ["mid", "Mid"], ["final", "Final"], ["mini-osce", "Mini OSCE"], ["lab", "Lab"]];
 const examOptions = () => EXAMS.map(([v, t]) => new Option(t, v));
 // A numbered picture stays the same question before ("img:30 - ...") and after (".../questions/30.jpg") its upload
-const imageNo = (s) => Number(s?.match(/^img:(\d+)\b/)?.[1] ?? s?.match(/\/images\/questions\/(?:\d+\/)?(\d+)\.\w+/)?.[1]) || null;
+const imageNo = (s) => Number(s?.match(/^img:(\d+)\b/)?.[1] ?? s?.match(/\/images\/questions\/(?:\d+\/)?(\d+)\.\w+/)?.[1] ?? s?.match(/\/courses\/\d+\/\d+-(\d+)\.\w+$/)?.[1]) || null;
 const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), imageNo(q.image) ?? q.image]);
+// Question pictures are stored in Cloudflare R2, one folder per course
+const UPLOAD_URL = "https://upload-images.lajnehqbank2023.workers.dev";
+async function uploadToR2(file, courseId, name) {
+  const { data } = await db.auth.getSession();
+  const res = await fetch(UPLOAD_URL + "/?course=" + courseId + "&name=" + encodeURIComponent(name), {
+    method: "POST",
+    headers: { Authorization: "Bearer " + data.session?.access_token, "Content-Type": file.type },
+    body: file,
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.url) throw new Error(out.error ?? "Upload failed (" + res.status + ")");
+  return out.url;
+}
 const view = (name) => {
   for (const b of document.querySelectorAll("[data-view]")) {
     if (b.dataset.view === "list") b.hidden = name === "list";
@@ -223,10 +236,9 @@ function editor(q) {
     save.disabled = true;
     let link = image.value.trim() || null;
     if (file.files[0]) {
-      const path = "questions/" + (q?.subject_id ?? course()) + "/manual-" + crypto.randomUUID() + "." + file.files[0].name.split(".").pop().toLowerCase();
-      const { error } = await db.storage.from("images").upload(path, file.files[0]);
-      if (fail(error)) return (save.disabled = false);
-      link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
+      const name = "manual-" + crypto.randomUUID() + "." + file.files[0].name.split(".").pop().toLowerCase();
+      try { link = await uploadToR2(file.files[0], q?.subject_id ?? course(), name); }
+      catch (error) { fail(error); return (save.disabled = false); }
     }
     const row = { subject_id: q?.subject_id ?? course(), topic: topic.value.trim(), exam: exam.value, question: stem.value.trim(), choices: list, answer,
       explanation: explanation.value.trim(), years: (years.value.match(/\d{4}/g) ?? []).map(Number), image: link, review: note };
@@ -755,10 +767,9 @@ async function uploadPictures(files, courseId = course()) {
       const n = Number(found[1]);
       const ids = waiting.filter((q) => imageNo(q.image) === n).map((q) => q.id);
       if (!ids.length) { problems.push(file.name + ": no question is waiting for it"); continue; }
-      const path = "questions/" + courseId + "/" + n + "." + found[2].toLowerCase();
-      const up = await db.storage.from("images").upload(path, file, { upsert: true });
-      if (up.error) { problems.push(file.name + ": " + up.error.message); continue; }
-      const link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
+      let link;
+      try { link = await uploadToR2(file, courseId, n + "." + found[2].toLowerCase()); }
+      catch (error) { problems.push(file.name + ": " + error.message); continue; }
       const { data, error } = await db.from("questions").update({ image: link }).in("id", ids).select("id");
       if (error || !data?.length) { problems.push(file.name + ": uploaded but not linked. " + (error?.message ?? "No permission.")); continue; }
       done.push(n);
