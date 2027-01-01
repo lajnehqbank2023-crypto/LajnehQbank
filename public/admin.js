@@ -1,759 +1,582 @@
-let courses = [], rows = [];
-const course = () => Number($("course").value);
-const fail = (error) => { if (error) say("Not saved: " + error.message); return !!error; };
-const hiddenFromStudents = (q) => q.review !== null || (q.image !== null && !q.image.startsWith("https://"));
-const EXAMS = [["", "No exam type"], ["mid", "Mid"], ["final", "Final"], ["mini-osce", "Mini OSCE"], ["lab", "Lab"]];
-const examOptions = () => EXAMS.map(([v, t]) => new Option(t, v));
-// A numbered picture stays the same question before ("img:30 - ...") and after (".../questions/30.jpg") its upload
-const imageNo = (s) => Number(s?.match(/^img:(\d+)\b/)?.[1] ?? s?.match(/\/images\/questions\/(\d+)\.\w+/)?.[1]) || null;
-const key = (q) => JSON.stringify([q.section, q.question, [...q.choices].sort(), imageNo(q.image) ?? q.image]);
-const view = (name) => {
-  for (const b of document.querySelectorAll("[data-view]")) {
-    if (b.dataset.view === "list") b.hidden = name === "list";
-    $(b.dataset.view).hidden = b.dataset.view !== name;
-  }
+// Light / dark mode: dark until the student chooses
+const root = document.documentElement;
+try { root.dataset.font = localStorage.getItem("lajneh-font") || "medium"; } catch {}
+let saved;
+try { saved = localStorage.getItem("lajneh-theme") || localStorage.getItem("theme"); } catch {}
+const toggle = Object.assign(document.createElement("button"), { type: "button", className: "theme-toggle" });
+const apply = (theme) => {
+  root.dataset.theme = theme;
+  const light = theme === "light";
+  toggle.textContent = light ? "☾ Dark" : "☀ Light";
+  toggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
 };
-
-async function loadCourses(select) {
-  const { data, error } = await db.from("subjects").select("*").order("name");
-  if (error) return say("Couldn't load courses.");
-  const keep = select ?? course();
-  courses = data;
-  $("course").replaceChildren(...data.map((c) => new Option(c.name, c.id)));
-  if (data.some((c) => c.id === keep)) $("course").value = keep;
-  await loadRows();
-}
-
-async function fetchAll(id) {
-  const all = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("questions").select("*").eq("subject_id", id).order("id").range(from, from + 999);
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < 1000) return all;
-  }
-}
-
-async function loadRows() {
-  const id = course();
-  try { const data = id ? await fetchAll(id) : []; if (id !== course()) return; rows = data; }
-  catch { return say("Couldn't load questions."); }
-  const topics = [...new Set(rows.map((q) => q.topic).filter(Boolean))].sort();
-  const keep = $("topic").value;
-  $("topic").replaceChildren(new Option("All lectures", ""), ...topics.map((t) => new Option(t + " (" + examSummary(t) + ")", t)));
-  if (topics.includes(keep)) $("topic").value = keep;
-  showExam();
-  $("topics").replaceChildren(...topics.map((t) => new Option(t)));
-  boxes.clear();
-  draw();
-}
-
-// Where each lecture's questions are now, e.g. "Mid" or "Mid 12, Final 3"
-function examSummary(topic) {
-  const list = rows.filter((q) => q.topic === topic);
-  const found = EXAMS.map(([v, t]) => [t, list.filter((q) => (q.exam || "") === v).length]).filter(([, n]) => n);
-  return found.length === 1 ? found[0][0] : found.map(([t, n]) => t + " " + n).join(", ");
-}
-// The exam list follows the selected lecture
-function showExam() {
-  const topic = $("topic").value;
-  const values = [...new Set(rows.filter((q) => q.topic === topic).map((q) => q.exam || ""))];
-  $("bulkExam").value = !topic ? "" : values.length === 1 ? values[0] : "mixed";
-}
-
-const boxes = new Map();
-const same = (q) => JSON.stringify([q.question.trim().toLowerCase(), [...q.choices].sort(), q.image]);
-let page = 0;
-function draw() {
-  const text = $("search").value.toLowerCase(), topic = $("topic").value, status = $("status").value;
-  const seen = new Map();
-  rows.forEach((q) => seen.set(same(q), (seen.get(same(q)) ?? 0) + 1));
-  const checks = {
-    hidden: ["Hidden from students", hiddenFromStudents],
-    noexp: ["No explanation", (q) => !q.explanation?.trim()],
-    noexam: ["No exam type", (q) => !q.exam],
-    dup: ["Possible duplicates", (q) => seen.get(same(q)) > 1],
-  };
-  $("health").replaceChildren(...Object.entries(checks).map(([id, [label, test]]) => {
-    const b = el("button", label + " (" + rows.filter(test).length + ")");
-    b.type = "button"; b.className = status === id ? "btn" : "btn alt";
-    b.onclick = () => { $("status").value = status === id ? "" : id; filter(); };
-    return b;
-  }));
-  const found = rows.filter((q) => (!topic || q.topic === topic) && (!status || checks[status][1](q)) && q.question.toLowerCase().includes(text));
-  if (status === "dup") found.sort((a, b) => same(a).localeCompare(same(b)));
-  const pages = Math.max(1, Math.ceil(found.length / 50));
-  page = Math.min(page, pages - 1);
-  $("count").textContent = found.length + " questions";
-  $("pageNo").textContent = "Page " + (page + 1) + " of " + pages;
-  $("prev").disabled = !page; $("next").disabled = page >= pages - 1;
-  // One compact line per question, under its lecture's heading
-  if (status !== "dup") found.sort((a, b) => (a.topic || "General").localeCompare(b.topic || "General"));
-  let heading;
-  $("rows").replaceChildren(...found.slice(page * 50, page * 50 + 50).flatMap((q, i) => {
-    const out = [], lecture = q.topic || "General";
-    if (status !== "dup" && lecture !== heading) {
-      heading = lecture;
-      out.push(node("h3", "qgroup", lecture + " (" + found.filter((x) => (x.topic || "General") === lecture).length + ")"));
-    }
-    out.push(questionRow(q, page * 50 + i + 1));
-    return out;
-  }));
-  $("open").href = "subjects.html?s=" + course();
-}
-
-const openRows = new Set();
-document.head.append(el("style", `
-.qgroup{margin:20px 0 6px}
-.qrow{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--panel)}
-.qrow summary{display:grid;grid-template-columns:2.5rem minmax(0,1fr) 6rem 8rem;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
-.qrow summary span:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.qrow[open] summary{border-bottom:1px solid var(--line)}
-.qrow .qcard{margin:0;border:0}
-@media(max-width:600px){.qrow summary{grid-template-columns:2rem minmax(0,1fr) auto}.qrow summary span:nth-child(3){display:none}}`));
-function questionRow(q, number) {
-  const row = node("details", "qrow"), line = el("summary", "");
-  const exam = EXAMS.find(([v]) => v && v === q.exam)?.[1] ?? "-";
-  line.append(el("span", number), node("span", "", q.question), el("span", exam), el("span", hiddenFromStudents(q) ? "Hidden" : "Visible"));
-  row.append(line);
-  const fill = () => {
-    if (!boxes.has(q)) boxes.set(q, card(q));
-    row.append(boxes.get(q));
-  };
-  if (openRows.has(q.id)) { row.open = true; fill(); }
-  row.ontoggle = () => {
-    if (!row.open) return openRows.delete(q.id);
-    openRows.add(q.id);
-    fill();
-  };
-  return row;
-}
-const node = (tag, cls, text = "") => Object.assign(el(tag, text), { className: cls, dir: "auto" });
-const letter = (i) => String.fromCharCode(65 + i);
-async function remove(q) {
-  if (!confirm("Delete this question?")) return;
-  const { error } = await db.from("questions").delete().eq("id", q.id);
-  if (!fail(error)) { say("Deleted."); loadRows(); }
-}
-function card(q) {
-  const box = node("article", "box qcard");
-  const show = () => {
-    const exam = q.exam && EXAMS.find(([v]) => v === q.exam)?.[1];
-    const tags = node("div", "tags");
-    tags.append(...[hiddenFromStudents(q) && "Hidden", exam, q.topic || "General", q.years?.length && "Past years: " + q.years.join(", ")].filter(Boolean).map((t) => node("span", "pill", t)));
-    const list = node("div", "choices");
-    list.append(...q.choices.map((c, i) => {
-      const item = node("div", c === q.answer ? "choice right" : "choice");
-      item.append(node("b", "", letter(i)), node("span", "", c));
-      return item;
-    }));
-    box.replaceChildren(tags, node("p", "stem", q.question));
-    if (q.image?.startsWith("https://")) box.append(Object.assign(node("img", "qpic"), { src: q.image, alt: "Question picture", loading: "lazy" }));
-    box.append(q.choices.length ? list : node("p", "choice right", q.answer || "No answer yet"));
-    if (q.explanation) {
-      const more = node("details", "why");
-      more.append(el("summary", "Explanation"), node("p", "", q.explanation.replaceAll("**", "")));
-      box.append(more);
-    }
-    const bar = node("div", "bar"), edit = node("button", "btn alt", "Edit"), del = node("button", "btn alt danger", "Delete");
-    edit.onclick = () => {
-      const cancel = node("button", "btn alt", "Cancel");
-      cancel.onclick = show;
-      box.replaceChildren(editor(q), cancel);
-    };
-    del.onclick = () => remove(q);
-    bar.append(edit, del);
-    box.append(bar);
-  };
-  show();
-  return box;
-}
-
-// One form for both adding and editing
-function editor(q) {
-  const form = document.createElement("form");
-  const field = (label, tag, value) => {
-    const input = document.createElement(tag);
-    input.value = value;
-    const wrap = el("label", label); wrap.append(input); form.append(wrap);
-    return input;
-  };
-  const topic = field("Lecture (pick one or type a new one)", "input", q?.topic ?? $("topic").value);
-  topic.setAttribute("list", "topics"); topic.required = true;
-  const exam = field("Exam", "select", "");
-  exam.append(...examOptions());
-  exam.value = q?.exam ?? "";
-  const stem = field("Question", "textarea", q?.question ?? ""); stem.required = true;
-  const group = node("fieldset", ""), grid = node("div", "choices"), radio = crypto.randomUUID();
-  const addChoice = (text = "", right = false) => {
-    const row = node("div", "choice edit"), mark = el("input", ""), letterBox = el("label", ""), input = el("input", "");
-    Object.assign(mark, { type: "radio", name: radio, checked: right });
-    Object.assign(input, { value: text, dir: "auto", placeholder: "Choice " + letter(grid.children.length) });
-    input.setAttribute("aria-label", input.placeholder);
-    letterBox.title = "Mark as the correct answer";
-    letterBox.append(mark, el("b", letter(grid.children.length)));
-    row.append(letterBox, input);
-    grid.append(row);
-  };
-  (q?.choices.length ? q.choices : ["", "", "", ""]).forEach((c) => addChoice(c, !!q && c === q.answer));
-  const more = node("button", "btn alt", "+ Add choice");
-  more.type = "button"; more.onclick = () => addChoice();
-  group.append(el("legend", "Choices: click a letter to mark the correct answer"), grid, more);
-  form.append(group);
-  const written = field("Written answer (only when there are no choices)", "textarea", q && !q.choices.length ? q.answer : "");
-  const explanation = field("Explanation", "textarea", q?.explanation ?? "");
-  const years = field("Years, e.g. 2023, 2024", "input", (q?.years ?? []).join(", "));
-  const image = field("Picture link", "input", q?.image ?? "");
-  const file = field("Or upload a picture", "input", ""); file.type = "file"; file.accept = "image/*";
-  const review = field("Review note (clear it to publish)", "input", q?.review ?? "");
-  const save = el("button", "Save"); save.className = "btn"; form.append(save);
-  if (q) {
-    const del = el("button", "Delete"); del.type = "button"; del.className = "btn alt"; form.append(" ", del);
-    del.onclick = () => remove(q);
-  }
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (!course()) return say("Add a course first.");
-    const filled = [...grid.children].map((r) => ({ text: r.querySelector("input:not([type=radio])").value.trim(), right: r.querySelector("[type=radio]").checked })).filter((c) => c.text);
-    const list = filled.map((c) => c.text);
-    const answer = list.length ? (filled.find((c) => c.right)?.text ?? "") : written.value.trim();
-    const note = review.value.trim() || null;
-    if (new Set(list).size !== list.length) return say("Two choices have the same text.");
-    if (!answer && !note) return say("Mark the correct answer, or write a review note to keep it hidden.");
-    save.disabled = true;
-    let link = image.value.trim() || null;
-    if (file.files[0]) {
-      const path = crypto.randomUUID() + "." + file.files[0].name.split(".").pop();
-      const { error } = await db.storage.from("images").upload(path, file.files[0]);
-      if (fail(error)) return (save.disabled = false);
-      link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
-    }
-    const row = { subject_id: q?.subject_id ?? course(), topic: topic.value.trim(), exam: exam.value, question: stem.value.trim(), choices: list, answer,
-      explanation: explanation.value.trim(), years: (years.value.match(/\d{4}/g) ?? []).map(Number), image: link, review: note };
-    const { error } = q ? await db.from("questions").update(row).eq("id", q.id) : await db.from("questions").insert(row);
-    save.disabled = false;
-    if (fail(error)) return;
-    say("Saved.");
-    await loadRows();
-    if (!q) newForm(row.topic);
-  };
-  return form;
-}
-function newForm(topic) {
-  const box = el("div", ""); box.className = "box";
-  box.append(editor());
-  if (topic) box.querySelector("input").value = topic;
-  $("add").replaceChildren(box);
-}
-
-async function importFile(file) {
-  const data = JSON.parse(await file.text());
-  if (data.format !== "lajneh-questions/v1" || !data.course?.name || !Array.isArray(data.questions)) throw new Error("not a lajneh-questions/v1 file");
-  const list = data.questions.map((q, i) => {
-    const bad = !q.stem || !Array.isArray(q.choices) || (q.answer && q.choices.length && !q.choices.includes(q.answer)) || (!q.answer && !q.review);
-    if (bad) throw new Error("question " + (i + 1) + " is incomplete or its answer matches no choice");
-    return { exam: $("importExam").value || q.exam || "", section: data.section ?? "theory", topic: q.topic ?? "", question: q.stem, choices: q.choices, answer: q.answer ?? "",
-      explanation: q.explanation ?? "", years: q.years ?? [], repeated: q.repeated ?? null, ref: q.ref ?? null,
-      generated: q.generated ?? null, image: q.image ?? null, review: q.review ?? null };
-  });
-  let target = courses.find((c) => c.name.toLowerCase() === data.course.name.toLowerCase());
-  const created = !target;
-  const have = new Set((target ? await fetchAll(target.id) : []).map(key));
-  const fresh = list.filter((q) => !have.has(key(q)));
-  // Refuse picture numbers that another question or stored file already uses
-  const used = await usedNumbers();
-  const clash = [...new Set(fresh.map((q) => imageNo(q.image)).filter((n) => used.has(n)))];
-  if (clash.length) throw new Error("picture numbers already used: " + clash.join(", ") + ". The next free number is " + (Math.max(...used) + 1));
-  if (!target) {
-    const res = await db.from("subjects").insert({ name: data.course.name, level: data.course.level }).select("id,name").single();
-    if (res.error) throw res.error;
-    courses.push((target = res.data));
-  }
-  if (fresh.length) { const { error } = await db.from("questions").insert(fresh.map((q) => ({ ...q, subject_id: target.id }))); if (error) {
-    if (created) { await db.from("subjects").delete().eq("id", target.id); courses = courses.filter((c) => c !== target); }
-    throw error;
-  } }
-  return { id: target.id, text: `${file.name}: ${fresh.length} added, ${list.length - fresh.length} skipped, ${fresh.filter(hiddenFromStudents).length} hidden` };
-}
-
-async function commitImport(sources) {
-  const report = [], failed = [];
-  let last;
-  $("files").disabled = $("importText").disabled = true;
-  $("report").textContent = "Importing…";
-  for (const source of sources) {
-    try { const r = await importFile(source); last = r.id; report.push(r.text); }
-    catch (error) { failed.push(source.name); report.push(source.name + " not imported: " + error.message); }
-  }
-  $("files").disabled = $("importText").disabled = false;
-  if (last) { $("importExam").value = ""; await loadCourses(last); }
-  $("report").textContent = report.join(" · ");
-  say(report.join(" · "));
-  return failed;
-}
-
-// ---------- Preview before import: nothing is saved until "Approve" ----------
-let drafts = [], pictureFiles = [];
-addEventListener("beforeunload", (e) => { if (drafts.length) e.preventDefault(); });
-
-async function runImport(sources) {
-  if (drafts.length && !confirm("Replace the current preview? Your edits will be lost.")) return false;
-  const next = [], errors = [];
-  for (const source of sources) {
-    try {
-      const data = JSON.parse(await source.text());
-      if (data.format !== "lajneh-questions/v1" || !data.course?.name || !Array.isArray(data.questions) || data.questions.some((q) => !q || !Array.isArray(q.choices))) throw new Error("not a lajneh-questions/v1 file");
-      next.push({ name: source.name, data });
-    } catch (error) { errors.push(source.name + ": " + error.message); }
-  }
-  if (next.length) { drafts = next; pictureFiles = []; previewFilter = ""; drawPreview(); }
-  $("report").textContent = errors.join(" · ");
-  return !errors.length;
-}
-
-const needsCheck = (q) => !!q.review?.trim() || !q.answer;
-const statusOf = (q) => q.skip ? "Excluded" : needsCheck(q) ? "Needs a check" : imageNo(q.image) ? "Picture " + imageNo(q.image) : q.image && !q.image.startsWith("https://") ? "Needs a picture" : "Ready";
-let previewFilter = "";
-document.head.append(el("style", `
-.pv-sum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.pv-list{max-height:60vh;overflow:auto;border-block:1px solid var(--line);margin:12px 0}
-.pv-row{display:grid;grid-template-columns:3rem minmax(0,3fr) 3rem 3rem minmax(0,2fr) 8rem auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
-.pv-row .stem{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.pv-dialog{width:min(720px,94vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
-@media(max-width:700px){.pv-row{grid-template-columns:2.5rem minmax(0,1fr) auto}.pv-row .extra{display:none}}`));
-
-function editDraft(q, number) {
-  const dialog = node("dialog", "pv-dialog");
-  const field = (label, prop, tag = "textarea") => {
-    const input = Object.assign(el(tag, ""), { value: q[prop] ?? "", dir: "auto" });
-    input.oninput = () => (q[prop] = input.value);
-    const wrap = el("label", label);
-    wrap.append(input);
-    return wrap;
-  };
-  dialog.append(node("h3", "", "Question " + number), field("Question", "stem"));
-  if (q.image) {
-    dialog.append(node("p", "", q.image));
-    const file = pictureFiles.find((f) => parseInt(f.name, 10) === imageNo(q.image));
-    const src = q.image.startsWith("https://") ? q.image : file && URL.createObjectURL(file);
-    if (src) dialog.append(Object.assign(node("img", "qpic"), { src, alt: "Question picture" }));
-  }
-  const radio = "preview-" + crypto.randomUUID();
-  let right = q.choices.indexOf(q.answer);
-  q.choices.forEach((c, j) => {
-    const row = node("div", "choice edit"), pick = el("label", ""), mark = el("input", ""), text = el("input", "");
-    Object.assign(mark, { type: "radio", name: radio, checked: j === right });
-    Object.assign(text, { value: c, dir: "auto" });
-    text.setAttribute("aria-label", "Choice " + letter(j));
-    mark.onchange = () => { right = j; q.answer = q.choices[j]; };
-    text.oninput = () => { q.choices[j] = text.value; if (right === j) q.answer = text.value; };
-    pick.append(mark, el("b", letter(j)));
-    row.append(pick, text);
-    dialog.append(row);
-  });
-  if (!q.choices.length) dialog.append(field("Written answer", "answer"));
-  if (q.generated?.length) dialog.append(node("p", "", "Choices written by AI: " + q.generated.join(", ")));
-  const skip = el("input", ""), skipLabel = el("label", " Exclude this question");
-  Object.assign(skip, { type: "checkbox", checked: !!q.skip });
-  skip.onchange = () => (q.skip = skip.checked);
-  skipLabel.prepend(skip);
-  const done = node("button", "btn", "Done");
-  done.type = "button";
-  done.onclick = () => dialog.close();
-  dialog.append(field("Explanation (edit it if you change the answer)", "explanation"), field("Lecture", "topic", "input"),
-    field("Review note (clear it to publish)", "review", "input"), skipLabel, done);
-  dialog.onclose = () => {
-    const top = document.querySelector(".pv-list")?.scrollTop ?? 0;
-    dialog.remove();
-    drawPreview();
-    const list = document.querySelector(".pv-list");
-    if (list) list.scrollTop = top;
-  };
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-function drawPreview() {
-  const box = $("preview");
-  box.replaceChildren();
-  if (!drafts.length) return;
-  const all = drafts.flatMap((d) => d.data.questions);
-  const kept = all.filter((q) => !q.skip);
-  const card = node("div", "box");
-  card.append(el("h2", "Check and import"));
-  for (const [id, label, count, note] of [
-    ["ready", "Ready", kept.filter((q) => !needsCheck(q)).length, "Published on import. Ones with a picture wait for it."],
-    ["check", "Need a check", kept.filter(needsCheck).length, "Saved hidden, with the reason in the review note."]]) {
-    const line = node("div", "pv-sum"), b = node("button", previewFilter === id ? "btn" : "btn alt", count + "  " + label);
-    b.type = "button";
-    b.setAttribute("aria-pressed", previewFilter === id);
-    b.onclick = () => { previewFilter = previewFilter === id ? "" : id; drawPreview(); };
-    line.append(b, el("small", note));
-    card.append(line);
-  }
-  const picker = Object.assign(el("input", ""), { type: "file", accept: "image/*", multiple: true });
-  const pickLabel = el("label", "Numbered pictures (" + pictureFiles.length + " chosen)");
-  pickLabel.append(picker);
-  picker.onchange = () => { pictureFiles = [...picker.files]; drawPreview(); };
-  card.append(pickLabel);
-  const list = node("div", "pv-list");
-  for (const { name, data } of drafts) {
-    if (drafts.length > 1) list.append(el("h3", name));
-    data.questions.forEach((q, i) => {
-      if (previewFilter && (q.skip || needsCheck(q) !== (previewFilter === "check"))) return;
-      const row = node("div", "pv-row"), open = node("button", "btn alt", "Preview");
-      open.type = "button";
-      open.onclick = () => editDraft(q, i + 1);
-      row.append(el("span", i + 1), node("p", "stem", q.stem), node("span", "extra", q.choices.length),
-        node("b", "extra", q.choices.includes(q.answer) ? letter(q.choices.indexOf(q.answer)) : "-"),
-        node("span", "extra", q.topic || "General"), node("span", "extra", statusOf(q)), open);
-      list.append(row);
-    });
-  }
-  const names = [...new Set(drafts.map((d) => d.data.course.name))].join(", ");
-  const approve = node("button", "btn", "Import " + kept.length + " questions into " + names), cancel = node("button", "btn alt", "Cancel");
-  approve.type = cancel.type = "button";
-  approve.disabled = !kept.length;
-  cancel.onclick = () => { if (confirm("Discard this preview?")) { drafts = []; drawPreview(); } };
-  approve.onclick = async () => {
-    for (const { name, data } of drafts) {
-      const i = data.questions.findIndex((q) => !q.skip && (!String(q.stem ?? "").trim() || q.choices.some((c) => !String(c).trim()) || new Set(q.choices).size !== q.choices.length || (!q.answer && !q.review?.trim())));
-      if (i >= 0) return ($("report").textContent = name + ", question " + (i + 1) + ": needs a question, distinct non-empty choices, and an answer or a review note.");
-    }
-    approve.disabled = cancel.disabled = true;
-    const failed = await commitImport(drafts.map(({ name, data }) => ({ name, text: async () => JSON.stringify({ ...data,
-      questions: data.questions.filter((q) => !q.skip).map((q) => ({ ...q, review: q.review?.trim() || null })) }) })));
-    drafts = drafts.filter((d) => failed.includes(d.name));
-    const files = pictureFiles;
-    drawPreview();
-    if (files.length) await uploadPictures(files);
-  };
-  card.append(list, approve, " ", cancel);
-  box.append(card);
-}
-$("files").onchange = async (e) => { await runImport([...e.target.files]); e.target.value = ""; };
-$("importText").onclick = async () => {
-  // Accept text copied with ```json fences around it
-  const text = $("jsonText").value.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  if (!text) return ($("report").textContent = "Paste the JSON text first.");
-  if (await runImport([{ name: "Pasted text", text: async () => text }])) $("jsonText").value = "";
+toggle.onclick = () => {
+  apply(root.dataset.theme === "dark" ? "light" : "dark");
+  try { localStorage.setItem("lajneh-theme", root.dataset.theme); } catch {}
 };
-document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { if (b.dataset.view === "add") newForm($("topic").value); view(b.dataset.view); }));
-const filter = () => { page = 0; draw(); };
-$("search").oninput = $("topic").onchange = $("status").onchange = filter;
-$("prev").onclick = () => { page--; draw(); };
-$("next").onclick = () => { page++; draw(); $("rows").scrollIntoView(); };
+apply(saved === "light" ? "light" : "dark");
+document.querySelector("#auth")?.before(toggle, " ");
 
-function download(name, text, type) {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-// Same format that "Import JSON" reads, one file per section
-$("export").onclick = async () => {
-  const c = courses.find((x) => x.id === course());
-  if (!c) return say("Choose a course first.");
-  let all;
-  try { all = await fetchAll(c.id); } catch { return say("Couldn't load questions."); }
-  if (!all.length) return say("This course has no questions yet.");
-  for (const section of new Set(all.map((q) => q.section || "theory"))) {
-    const questions = all.filter((q) => (q.section || "theory") === section).map((q) => ({
-      stem: q.question, choices: q.choices, answer: q.answer, topic: q.topic, exam: q.exam, explanation: q.explanation,
-      years: q.years, repeated: q.repeated, ref: q.ref, generated: q.generated, image: q.image, review: q.review }));
-    download(`${c.name}-${section}.json`, JSON.stringify({ format: "lajneh-questions/v1", course: { name: c.name, level: c.level }, section, questions }, null, 2), "application/json");
-  }
-  say("Exported " + all.length + " questions.");
-};
-$("course").onchange = () => { $("courseForm").hidden = true; $("topic").value = ""; view("list"); loadRows(); };
-let editing = null;
-function courseForm(c) {
-  const form = $("courseForm"), same = !form.hidden && editing === (c?.id ?? null);
-  editing = c?.id ?? null;
-  form.reset();
-  form.elements.name.value = c?.name ?? "";
-  form.elements.level.value = c?.level ?? "";
-  form.hidden = same;
-}
-$("newCourse").onclick = () => courseForm();
-$("editCourse").onclick = () => { const c = courses.find((x) => x.id === course()); if (c) courseForm(c); };
-$("courseForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const form = e.target, button = form.querySelector("button");
-  const row = { name: form.elements.name.value.trim(), level: form.elements.level.value || null };
-  const file = form.elements.picture.files[0];
-  button.disabled = true;
-  if (file) {
-    const path = crypto.randomUUID() + "." + file.name.split(".").pop();
-    const { error } = await db.storage.from("images").upload(path, file);
-    if (fail(error)) return (button.disabled = false);
-    row.image = db.storage.from("images").getPublicUrl(path).data.publicUrl;
-  }
-  const query = editing ? db.from("subjects").update(row).eq("id", editing) : db.from("subjects").insert(row);
-  const { data, error } = await query.select("id").single();
-  button.disabled = false;
-  if (fail(error)) return;
-  form.hidden = true; say("Course saved."); loadCourses(data.id);
-};
-let students = [], shown = [];
-const accuracy = (p) => (Number(p.answered) ? p.correct / p.answered : -1);
-function drawStudents() {
-  const text = $("who").value.toLowerCase();
-  const found = students.filter((p) => [p.full_name, p.phone, p.email].join(" ").toLowerCase().includes(text));
-  const time = (d) => Date.parse(d) || 0;
-  const orders = {
-    active: (a, b) => time(b.last_active) - time(a.last_active),
-    answers: (a, b) => b.answered - a.answered,
-    accuracy: (a, b) => accuracy(b) - accuracy(a),
-    joined: (a, b) => time(b.joined) - time(a.joined),
-  };
-  shown = found.sort(orders[$("order").value]);
-  const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Asia/Amman" }) : "never");
-  $("total").textContent = found.length + " students";
-  $("people").replaceChildren(...found.map((p) => {
-    const box = el("details", ""); box.className = "box person";
-    box.append(el("summary", (p.full_name || p.email || "No name") + (p.year ? " · Year " + p.year : "")),
-      el("div", "Phone: " + (p.phone ?? "-")), el("div", "Email: " + (p.email ?? "-")),
-      el("div", "Joined: " + date(p.joined)), el("div", "Last answer: " + date(p.last_active)),
-      el("div", "Answers: " + p.answered + " (" + p.correct + " correct)"));
-    if (p.email) {
-      const pick = el("select", "");
-      pick.append(new Option("Not set", ""), ...YEARS.map((y) => new Option("Year " + y, y)));
-      pick.value = p.year ?? "";
-      pick.onchange = async () => {
-        if (!pick.value) return (pick.value = p.year ?? "");
-        pick.disabled = true;
-        const { error } = await db.rpc("admin_set_year", { p_email: p.email, p_year: Number(pick.value) });
-        pick.disabled = false;
-        if (fail(error)) return (pick.value = p.year ?? "");
-        p.year = Number(pick.value);
-        box.firstChild.textContent = (p.full_name || p.email) + " · Year " + p.year;
-        say("Year saved.");
-      };
-      const label = el("label", "Study year");
-      label.append(pick);
-      box.append(label);
-    }
-    return box;
-  }));
-}
-$("who").oninput = $("order").onchange = drawStudents;
-$("csv").onclick = () => {
-  if (!shown.length) return say("No students to export.");
-  // A leading quote stops spreadsheets from running a value as a formula
-  const cell = (v) => '"' + String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
-  const fields = ["full_name", "email", "phone", "year", "joined", "last_active", "answered", "correct"];
-  download("students.csv", "\ufeff" + [fields, ...shown.map((p) => fields.map((f) => p[f]))].map((r) => r.map(cell).join(",")).join("\r\n"), "text/csv");
-};
-async function analytics() {
-  const people = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.rpc("admin_students").range(from, from + 999);
-    if (error) return say("Couldn't load analytics: " + error.message);
-    people.push(...data);
-    if (data.length < 1000) break;
-  }
-  students = people;
-  drawStudents();
-  const counts = await Promise.all(courses.map((c) => db.from("questions").select("id", { count: "exact", head: true }).eq("subject_id", c.id)));
-  const sum = (field) => people.reduce((n, p) => n + Number(p[field]), 0);
-  const answered = sum("answered"), week = Date.now() - 7 * 864e5;
-  $("stats").replaceChildren(...[
-    ["Students", people.length],
-    ["Active in 7 days", people.filter((p) => Date.parse(p.last_active) > week).length],
-    ["Answers", answered],
-    ["Correct", answered ? Math.round((100 * sum("correct")) / answered) + "%" : "-"],
-    ["Courses", courses.length],
-    ["Questions", counts.reduce((n, r) => n + (r.count ?? 0), 0)],
-  ].map(([label, value]) => {
-    const box = el("div", label); box.className = "box"; box.prepend(el("b", value));
-    return box;
-  }));
-  const best = people.filter((p) => p.answered > 0).sort((a, b) => b.answered - a.answered).slice(0, 5);
-  $("top").replaceChildren(...(best.length ? best.map((p, i) => {
-    const line = el("div", ""); line.className = "line";
-    line.append(el("span", i + 1 + ". " + (p.full_name || p.email || "No name")), el("b", p.answered));
-    return line;
-  }) : [el("p", "No answers yet.")]));
-  $("perCourse").replaceChildren(...courses.map((c, i) => {
-    const line = el("div", ""); line.className = "line";
-    const bar = Object.assign(el("progress", ""), { max: Math.max(1, ...counts.map((r) => r.count ?? 0)), value: counts[i].count ?? 0 });
-    line.append(el("span", c.name), el("b", counts[i].count ?? "-"), bar);
-    return line;
-  }));
-}
-// Courses by year: pick a year, then add or remove its courses
-let year = 1;
-const inYear = (c, y) => !!c.study_years?.includes(y);
-function drawYears() {
-  $("yearTabs").replaceChildren(...YEARS.map((y) => {
-    const b = el("button", "Year " + y);
-    b.type = "button";
-    b.append(el("small", courses.filter((c) => inYear(c, y)).length));
-    b.setAttribute("aria-pressed", y === year);
-    b.onclick = () => { year = y; $("yearStatus").textContent = ""; drawYears(); };
-    return b;
-  }));
-  const text = $("yearSearch").value.trim().toLowerCase();
-  const found = courses.filter((c) => c.name.toLowerCase().includes(text));
-  $("inTitle").textContent = "Courses in year " + year;
-  for (const [id, added] of [["inYear", true], ["outYear", false]]) {
-    const list = found.filter((c) => inYear(c, year) === added).map((c) => {
-      const row = el("div", ""), button = el("button", added ? "Remove" : "Add");
-      row.className = "row";
-      button.type = "button"; button.className = added ? "btn alt" : "btn";
-      button.setAttribute("aria-label", button.textContent + " " + c.name);
-      button.onclick = () => setYear(c, !added, button);
-      row.append(el("span", c.name), button);
-      return row;
-    });
-    $(id).replaceChildren(...(list.length ? list : [el("p", text ? "No courses match." : added ? "No courses yet. Add them from the list below." : "Every course is in this year.")]));
-  }
-}
-async function setYear(c, add, button) {
-  const y = year;
-  document.querySelectorAll("#years .row button").forEach((b) => (b.disabled = true));
-  const next = YEARS.filter((n) => (n === y ? add : inYear(c, n)));
-  const { data, error } = await db.from("subjects").update({ study_years: next }).eq("id", c.id).select("id");
-  if (!error && data?.length) c.study_years = next;
-  $("yearStatus").textContent = error || !data?.length ? "Couldn't save " + c.name + ". " + (error?.message ?? "No permission to change it.") : (add ? "Added " : "Removed ") + c.name;
-  drawYears();
-}
-$("yearSearch").oninput = drawYears;
-const section = (name) => {
-  for (const b of document.querySelectorAll("[data-main]")) {
-    b.className = b.dataset.main === name ? "btn" : "btn alt";
-    $(b.dataset.main).hidden = b.dataset.main !== name;
-  }
-  if (name === "analytics") analytics();
-  if (name === "years") drawYears();
-};
-document.querySelectorAll("[data-main]").forEach((b) => (b.onclick = () => section(b.dataset.main)));
-$("delCourse").onclick = async () => {
-  const c = courses.find((x) => x.id === course());
-  if (!c || !confirm(`Delete "${c.name}", all its questions and the students' answers to them?`)) return;
-  const { error } = await db.from("subjects").delete().eq("id", course());
-  if (!fail(error)) loadCourses();
-};
-$("importExam").append(...examOptions());
-$("bulkExam").append(...examOptions(), Object.assign(new Option("Mixed (choose one)", "mixed"), { disabled: true }));
-$("topic").addEventListener("change", showExam);
-$("doExam").onclick = async () => {
-  const topic = $("topic").value;
-  if (!topic) return say("Choose a lecture first.");
-  if ($("bulkExam").value === "mixed") return say("This lecture is mixed. Choose the exam to move it to.");
-  const label = $("bulkExam").selectedOptions[0].text;
-  if (!confirm(`Set "${label}" for every question in "${topic}"?`)) return;
-  const { error } = await db.from("questions").update({ exam: $("bulkExam").value }).eq("subject_id", course()).eq("topic", topic);
-  if (!fail(error)) { say("Exam set for " + topic + "."); loadRows(); }
-};
-$("doRename").onclick = async () => {
-  const from = $("topic").value, to = $("rename").value.trim();
-  if (!from || !to) return say("Choose a lecture and type its new name.");
-  if (to !== from && rows.some((q) => q.topic === to) && !confirm(`"${to}" already exists. Merge the two lectures?`)) return;
-  const { error } = await db.from("questions").update({ topic: to }).eq("subject_id", course()).eq("topic", from);
-  if (!fail(error)) { $("rename").value = ""; say("Renamed."); loadRows(); }
-};
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const say = (text) => ($("msg").textContent = text);
 
 (async () => {
   const { data: { session } } = await db.auth.getSession();
-  if (!session) return location.replace("login.html");
-  const { data, error } = await db.rpc("is_admin");
-  if (error || !data) return say("This account doesn't have admin access.");
-  say(""); $("panel").hidden = false;
-  await loadCourses();
-  section("content");
+  if (session) {
+    document.querySelector("nav a")?.setAttribute("href", "dashboard.html");
+    const space = Object.assign(document.createElement("a"), { href: "dashboard.html", textContent: "Student Space" });
+    if (/dashboard|profile/.test(location.pathname)) space.setAttribute("aria-current", "page");
+    $("auth").before(space, " ");
+    $("auth").textContent = "Log out";
+    db.rpc("is_admin").then(({ data }) => {
+      if (!data) return;
+      space.remove();
+      document.querySelector("nav a").href = "admin.html";
+      const link = Object.assign(document.createElement("a"), { href: "admin.html", textContent: "Admin" });
+      if (location.pathname.includes("admin")) link.setAttribute("aria-current", "page");
+      $("auth").before(link, " ");
+    });
+    $("auth").onclick = async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; };
+  }
+  if ($("subjects")) {
+    if (!session) return location.replace("login.html");
+    const { data, error } = await db.from("subjects").select("*").order("name");
+    if (error) return say("Couldn't load courses. Refresh to try again.");
+    const cards = new Map();
+    for (const s of data) {
+      const b = el("button", "");
+      b.onclick = () => go("?s=" + s.id);
+      const ring = Object.assign(el("span", ""), { className: "ring" });
+      ring.append(el("b", "0%"));
+      const info = el("small", "");
+      const cover = Object.assign(el("span", ""), { className: "cover" });
+      if (s.image) cover.style.backgroundImage = `url("${encodeURI(s.image)}")`;
+      const body = Object.assign(el("span", ""), { className: "body" });
+      const action = el("span", "Go to course");
+      action.append(el("i", "➜"));
+      action.className = "go";
+      body.append(el("strong", s.name), info, action);
+      b.append(cover, ring, body);
+      cards.set(s.id, { ring, info, button: b });
+      $("subjects").append(b);
+    }
+    // Toolbar: last opened course, search and progress filters
+    const tools = Object.assign(el("div", ""), { className: "course-tools" });
+    const resume = Object.assign(el("button", ""), { type: "button", className: "resume", hidden: true });
+    const search = Object.assign(el("input", ""), { type: "search", placeholder: "Search your courses…", ariaLabel: "Search your courses" });
+    const tabs = Object.assign(el("div", ""), { className: "filters" });
+    const none = Object.assign(el("p", "No courses match."), { hidden: true });
+    let filter = "all";
+    const tests = { all: () => true, progress: (p) => p > 0 && p < 100, new: (p) => !p, done: (p) => p === 100 };
+    const narrow = () => {
+      const text = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const s of data) {
+        const c = cards.get(s.id);
+        const match = s.name.toLowerCase().includes(text) && tests[filter](c.percent || 0);
+        c.button.classList.toggle("off", !match);
+        if (match && !c.button.hidden) shown++;
+      }
+      none.hidden = shown > 0 || ![...cards.values()].some((c) => !c.button.hidden);
+      [...tabs.children].forEach((b) => b.setAttribute("aria-pressed", b.value === filter));
+    };
+    for (const [value, label] of [["all", "All"], ["progress", "In progress"], ["new", "Not started"], ["done", "Completed"]]) {
+      const b = Object.assign(el("button", label), { type: "button", className: "chip", value });
+      b.onclick = () => { filter = value; narrow(); };
+      tabs.append(b);
+    }
+    search.oninput = narrow;
+    tools.append(resume, search, tabs, none);
+    $("subjects").before(tools);
+    const showResume = () => {
+      let id;
+      try { id = localStorage.getItem("lajneh-last"); } catch {}
+      const s = data.find((x) => String(x.id) === id);
+      resume.hidden = !s || cards.get(s.id).button.hidden;
+      if (resume.hidden) return;
+      resume.replaceChildren(el("small", "Continue where you left off"), el("strong", s.name), el("span", (cards.get(s.id).percent || 0) + "% solved ➜"));
+      resume.onclick = () => go("?s=" + s.id);
+    };
+    // Share of each course's questions that this student has answered
+    const progress = async () => {
+      const { data: stats } = await db.rpc("dashboard_stats");
+      for (const { id, total, done } of stats?.subjects ?? []) {
+        const card = cards.get(id);
+        if (!card) continue;
+        const percent = total ? Math.floor((100 * done) / total) : 0;
+        card.ring.style.setProperty("--p", percent);
+        card.ring.firstChild.textContent = percent + "%";
+        card.info.textContent = done + " of " + total + " solved";
+        card.percent = percent;
+      }
+      narrow();
+      showResume();
+    };
+    $("subjects").addEventListener("courses", () => { narrow(); showResume(); });
+    const mine = await myCourses(data, cards);
+    // Show either the subjects list or one subject's questions, based on the address
+    const show = () => {
+      const id = new URLSearchParams(location.search).get("s");
+      const subject = data.find((s) => String(s.id) === id);
+      $("subjects").hidden = !!subject;
+      mine.bar.hidden = !!subject;
+      document.querySelector("main h1").hidden = !!subject;
+      tools.hidden = !!subject;
+      document.body.classList.toggle("in-course", !!subject);
+      if (subject) try { localStorage.setItem("lajneh-last", String(subject.id)); } catch {}
+      $("questions").replaceChildren();
+      latest = null;
+      if (subject) showQuestions(subject);
+      else {
+        mine.apply();
+        narrow();
+        showResume();
+        progress();
+      }
+      scrollTo(0, 0);
+    };
+    const go = (query) => { history.pushState(null, "", location.pathname + query); show(); };
+    window.showCourses = () => go("");
+    window.openCourse = (id) => go("?s=" + id);
+    addEventListener("popstate", show);
+    show();
+  }
 })();
 
-// Close the "More" menu after a choice or a click elsewhere
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu summary")) $("menu").open = false; });
+// "My courses": the courses the admin chose for the student's year, plus any added by hand.
+const YEARS = [1, 2, 3, 4, 5, 6];
 
-$("promote").onclick = async () => {
-  if (!confirm("Move every student in years 1 to 5 up one year?")) return;
-  $("promote").disabled = true;
-  const { data, error } = await db.rpc("admin_promote_students");
-  $("promote").disabled = false;
-  if (fail(error)) return;
-  await analytics();
-  say(data + " students moved up one year.");
-};
-$("undo").onclick = async () => {
-  if (!confirm("Undo the last move and return those students to their previous year?")) return;
-  $("undo").disabled = true;
-  const { data, error } = await db.rpc("admin_undo_promote");
-  $("undo").disabled = false;
-  if (fail(error)) return;
-  await analytics();
-  say(data ? data + " students returned to their previous year." : "There is no recent move to undo.");
-};
+async function myCourses(data, cards) {
+  const [{ data: auth }, { data: admin }] = await Promise.all([db.auth.getUser(), db.rpc("is_admin")]);
+  const meta = auth?.user?.user_metadata ?? {};
+  let year = YEARS.includes(Number(meta.year)) ? String(meta.year) : "";
+  let extra = new Set((meta.extra_courses ?? []).map(String));
+  // Admins see everything; until the admin assigns any course to a year, don't hide anything
+  const showAll = !!admin || !data.some((s) => s.study_years?.length);
 
-// ---------- Numbered question pictures ----------
-async function imageRows(pattern) {
-  const all = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("questions").select("id,image").like("image", pattern).order("id").range(from, from + 999);
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < 1000) return all;
-  }
-}
-async function usedNumbers() {
-  const used = new Set((await imageRows("%")).map((q) => imageNo(q.image)));
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await db.storage.from("images").list("questions", { limit: 1000, offset });
-    if (error) throw error;
-    data.forEach((f) => used.add(parseInt(f.name, 10)));
-    if (data.length < 1000) break;
-  }
-  return new Set([...used].filter((n) => n > 0));
-}
+  const ofYear = (s) => !!s.study_years?.includes(Number(year));
+  const visible = (s) => showAll || ofYear(s) || extra.has(String(s.id));
 
-$("copyPrompt").onclick = async () => {
-  try {
-    const res = await fetch("prompt.txt", { cache: "no-store" });
-    if (!res.ok) throw new Error("prompt.txt is missing from the site");
-    const next = Math.max(0, ...(await usedNumbers())) + 1;
-    const text = (await res.text()) + `
+  const bar = Object.assign(el("div", ""), { className: "my-bar" });
+  const select = Object.assign(el("select", ""), { ariaLabel: "My year" });
+  select.append(new Option("Choose your year", ""), ...YEARS.map((y) => new Option("Year " + y, y)));
+  select.value = year;
+  const add = Object.assign(el("button", "+ Add course"), { type: "button", className: "add-course" });
+  const dialog = Object.assign(el("dialog", ""), { className: "add-dialog" });
+  // The year comes from sign-up; only accounts without one are asked for it
+  if (year) bar.append(add);
+  else bar.append(select, add);
+  if (!showAll) $("subjects").before(bar);
+  document.body.append(dialog);
 
-PICTURE NUMBERING (this replaces every earlier instruction about the "image" format)
-- Number the pictures in order, starting from ${next}. Numbers go on across batches and files of this conversion.
-- "image" is "img:<number> - p<page>: <what the picture shows>", e.g. "img:${next} - p6: culture plate with black colonies".
-- Questions that share one picture use the same number. Theory and lab files never share a number.
-- A question has one picture only: combine several into one.
-- If you can run code, extract each picture from the PDF, crop out anything that shows the answer, save it as <number>.jpg and give me all of them in one zip. Otherwise list each number with its page.
-- A correct answer's note that relies on the source key starts "Correct. Per the source key."
-`;
-    $("promptText").value = text;
-    $("promptText").hidden = false;
-    try { await navigator.clipboard.writeText(text); say("Prompt copied. Pictures start from " + next + "."); }
-    catch { $("promptText").select(); say("Select and copy the prompt below."); }
-  } catch (error) { say("Couldn't prepare the prompt: " + error.message); }
-};
-
-async function uploadPictures(files) {
-  const input = $("pictures"), done = [], problems = [];
-  input.disabled = true;
-  $("pictureReport").textContent = "Uploading…";
-  try {
-    const waiting = await imageRows("img:%");
-    for (const file of files) {
-      const found = file.name.match(/^(\d+)\.(jpe?g|png|webp|gif)$/i);
-      if (!found) { problems.push(file.name + ": name it like 30.jpg"); continue; }
-      const n = Number(found[1]);
-      const ids = waiting.filter((q) => imageNo(q.image) === n).map((q) => q.id);
-      if (!ids.length) { problems.push(file.name + ": no question is waiting for it"); continue; }
-      const path = "questions/" + n + "." + found[2].toLowerCase();
-      const up = await db.storage.from("images").upload(path, file, { upsert: true });
-      if (up.error) { problems.push(file.name + ": " + up.error.message); continue; }
-      const link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
-      const { data, error } = await db.from("questions").update({ image: link }).in("id", ids).select("id");
-      if (error || !data?.length) { problems.push(file.name + ": uploaded but not linked. " + (error?.message ?? "No permission.")); continue; }
-      done.push(n);
+  const apply = () => {
+    let count = 0;
+    for (const s of data) {
+      const show = visible(s);
+      cards.get(s.id).button.hidden = !show;
+      if (show) count++;
     }
-    const left = [...new Set((await imageRows("img:%")).map((q) => imageNo(q.image)))].sort((a, b) => a - b);
-    $("pictureReport").textContent = [done.length + " pictures linked", ...problems, left.length ? "Still waiting: " + left.join(", ") : "No numbered pictures waiting"].join(" · ");
-    await loadRows();
-  } catch (error) { $("pictureReport").textContent = "Upload stopped: " + error.message; }
-  input.disabled = false;
-  input.value = "";
+    window.courseList = data.filter(visible);
+    $("subjects").dispatchEvent(new Event("courses"));
+    say(!data.length ? "No courses yet."
+      : !showAll && !year ? "Choose your year to see your courses."
+      : count ? "Choose a course." : "No courses for your year yet. Use “Add course”.");
+  };
+
+  const save = async (nextYear, nextExtra) => {
+    const { error } = await db.auth.updateUser({ data: { year: nextYear, extra_courses: [...nextExtra] } });
+    if (error) {
+      select.value = year;
+      say("Couldn't save your choice. Try again.");
+      return false;
+    }
+    year = nextYear;
+    extra = nextExtra;
+    apply();
+    return true;
+  };
+
+  const fill = () => {
+    const others = data.filter((s) => !ofYear(s));
+    const rows = others.map((s) => {
+      const id = String(s.id), added = extra.has(id);
+      const button = Object.assign(el("button", added ? "Remove" : "Add"), { type: "button" });
+      button.onclick = async () => {
+        button.disabled = true;
+        const next = new Set(extra);
+        added ? next.delete(id) : next.add(id);
+        if (await save(year, next)) fill();
+        else button.disabled = false;
+      };
+      const row = el("div", "");
+      row.append(el("span", s.name), button);
+      return row;
+    });
+    const close = Object.assign(el("button", "Done"), { type: "button", className: "done" });
+    close.onclick = () => dialog.close();
+    dialog.replaceChildren(el("h3", "Add a course"), ...(rows.length ? rows : [el("p", "No other courses.")]), close);
+  };
+
+  select.onchange = () => save(select.value, extra);
+  add.onclick = () => { fill(); dialog.showModal(); };
+  return { bar, apply };
 }
-$("pictures").onchange = (e) => uploadPictures([...e.target.files]);
+
+let latest;
+async function showQuestions(subject) {
+  latest = subject.id;
+  say("Loading questions…");
+  const readAll = async (query) => {
+    const data = [];
+    for (;;) {
+      const page = await query().range(data.length, data.length + 999);
+      if (page.error) return page;
+      data.push(...page.data);
+      if (page.data.length < 1000) return { data };
+    }
+  };
+  const [qs, at] = await Promise.all([
+    readAll(() => db.from("questions").select("*").eq("subject_id", subject.id).order("id")),
+    readAll(() => db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false })),
+  ]);
+  if (latest !== subject.id) return;
+  if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
+  // How many answers each choice got, from all students (no names)
+  const { data: counts } = await db.rpc("choice_stats", { p_subject: subject.id });
+  if (latest !== subject.id) return;
+  const stats = new Map();
+  const tally = (id, choice, n = 1) => {
+    if (!choice) return;
+    if (!stats.has(id)) stats.set(id, new Map());
+    stats.get(id).set(choice, (stats.get(id).get(choice) ?? 0) + n);
+  };
+  for (const r of counts ?? []) tally(r.question_id, r.choice, Number(r.n));
+  const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
+  // Each question's newest result: true, false, or undefined when unsolved
+  const last = new Map();
+  for (const a of at.data) if (!last.has(a.question_id)) last.set(a.question_id, a.correct);
+  const make = (tag, cls, ...kids) => {
+    const n = Object.assign(document.createElement(tag), { className: cls });
+    n.append(...kids);
+    return n;
+  };
+  const button = (cls, text, onclick) => Object.assign(make("button", cls, text), { type: "button", onclick });
+  const plain = (t) => make("p", "answer", t.replaceAll("**", ""));
+  const picture = (q) => (q.image ? [Object.assign(make("img", "pic"), { src: q.image, alt: "Question picture" })] : []);
+  const content = make("div", "content");
+  $("questions").replaceChildren(make("div", "quiz",
+    button("chip", "‹ All courses", () => window.showCourses()), content));
+
+  // Radio-style cards: returns the row and remembers the pick in state
+  const EXAMS = { mid: "Mid", final: "Final", "mini-osce": "Mini OSCE", lab: "Lab" };
+  const exams = Object.keys(EXAMS).filter((e) => all.some((q) => q.exam === e));
+  const picked = new Set();
+  // Past-exam years, newest first
+  const years = [...new Set(all.flatMap((q) => q.years ?? []))].sort((a, b) => b - a);
+  const pickedYears = new Set();
+  const inExam = (q) => (!picked.size || picked.has(q.exam)) && (!pickedYears.size || !!q.years?.some((y) => pickedYears.has(y)));
+  const state = { progress: "all", mode: "study", count: 10 };
+  const topics = [...new Set(all.map((q) => q.topic).filter(Boolean))].sort();
+  const chosen = new Set(topics);
+  const progress = { all: () => true, unsolved: (q) => !last.has(q.id), incorrect: (q) => last.get(q.id) === false, correct: (q) => last.get(q.id) === true };
+  const fits = (q) => inExam(q) && progress[state.progress](q);
+  setup();
+
+  async function save(q, correct, choice) {
+    const { error } = await db.from("attempts").insert({ question_id: q.id, correct, choice });
+    if (!error) { last.set(q.id, correct); tally(q.id, choice); }
+    say(error ? "Couldn't save your answer. Try again." : "Saved to your progress.");
+    return !error;
+  }
+
+  function setup() {
+    say("");
+    const options = (key, list, update) => {
+      const cards = list.map(([value, title, note]) => {
+        const c = button("option", "", () => { state[key] = value; mark(); update(); });
+        c.append(el("strong", title), ...(note ? [el("small", note)] : []));
+        c.value = value;
+        return c;
+      });
+      const mark = () => cards.forEach((c) => c.setAttribute("aria-pressed", c.value === state[key]));
+      mark();
+      return make("div", "options-grid", ...cards);
+    };
+    const part = (title, ...kids) => make("section", "part", el("h3", title), ...kids);
+
+    const examCards = [["", "All"], ...exams.map((e) => [e, EXAMS[e]])].map(([value, title]) => {
+      const c = button("option", "", () => {
+        if (!value) picked.clear();
+        else picked.has(value) ? picked.delete(value) : picked.add(value);
+        update();
+      });
+      c.append(el("strong", title));
+      c.value = value;
+      return c;
+    });
+    const yearCards = [["", "All"], ...years.map((y) => [y, String(y)])].map(([value, title]) => {
+      const c = button("option", "", () => {
+        if (!value) pickedYears.clear();
+        else pickedYears.has(value) ? pickedYears.delete(value) : pickedYears.add(value);
+        update();
+      });
+      c.append(el("strong", title));
+      c.year = value;
+      return c;
+    });
+    const rows = topics.map((name) => {
+      const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(name) });
+      const total = el("b", "");
+      const row = make("label", "subject", box, el("span", name), total);
+      box.onchange = () => { box.checked ? chosen.add(name) : chosen.delete(name); update(); };
+      return { name, box, total, row };
+    });
+    const toggle = button("chip", "Select / clear all", () => {
+      const on = chosen.size < topics.length;
+      topics.forEach((t) => (on ? chosen.add(t) : chosen.delete(t)));
+      rows.forEach((r) => (r.box.checked = on));
+      update();
+    });
+
+    const number = Object.assign(document.createElement("input"), { type: "number", min: 1, placeholder: "Type a number", value: state.count, inputMode: "numeric" });
+    number.setAttribute("aria-label", "Number of questions");
+    number.oninput = () => { state.count = Number(number.value); update(); };
+    const available = el("small", "");
+    const presets = make("div", "presets", ...[10, 20, 40, 100].map((n) => button("chip", String(n), () => { number.value = state.count = n; update(); })));
+    const start = button("btn start", "Start", () => {
+      if (state.mode === "browse") return read(pool());
+      const list = pool().sort(() => Math.random() - 0.5).slice(0, Math.max(1, Math.floor(state.count) || 10));
+      state.mode === "exam" ? exam(list) : play(list);
+    });
+    // Questions without topics stay in while every box is ticked
+    const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)) && (state.mode !== "exam" || q.choices?.length));
+    const update = () => {
+      examCards.forEach((c) => c.setAttribute("aria-pressed", c.value ? picked.has(c.value) : !picked.size));
+      yearCards.forEach((c) => c.setAttribute("aria-pressed", c.year ? pickedYears.has(c.year) : !pickedYears.size));
+      for (const r of rows) {
+        r.row.hidden = !all.some((q) => q.topic === r.name && inExam(q));
+        const n = all.filter((q) => q.topic === r.name && fits(q)).length;
+        r.total.textContent = n + (n === 1 ? " question" : " questions");
+        r.row.classList.toggle("empty", !n);
+      }
+      const n = pool().length;
+      available.textContent = n + " available · type any number";
+      presets.childNodes.forEach((c) => c.setAttribute("aria-pressed", Number(c.textContent) === state.count));
+      const box = number.closest(".part");
+      if (box) box.hidden = state.mode === "browse";
+      start.disabled = !n;
+      start.textContent = !n ? "No questions match" : state.mode === "browse" ? "Browse questions" : "Start test · " + Math.min(n, Math.max(1, Math.floor(state.count) || 10)) + " questions";
+    };
+
+    content.replaceChildren(make("div", "card setup",
+      el("h2", "Build your test"), make("p", "coursename", subject.name),
+      ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
+      ...(years.length ? [part("Year", make("div", "options-grid", ...yearCards))] : []),
+      part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
+      ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
+      part("Number of questions", make("div", "countrow", number, presets), available),
+      part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
+      start));
+    update();
+  }
+
+  // ---------- Question display ----------
+  const badge = (i) => el("span", String.fromCharCode(65 + i));
+  const optionButton = (text, i, onclick) => {
+    const b = button("qopt", "", onclick);
+    b.append(badge(i), el("em", text));
+    return b;
+  };
+  const mark = (b, q, c, pick) => {
+    b.disabled = true;
+    if (c === q.answer) b.classList.add("right");
+    else if (c === pick) b.classList.add("wrong");
+    const votes = stats.get(q.id);
+    const total = (q.choices ?? []).reduce((n, x) => n + (votes?.get(x) ?? 0), 0);
+    if (!total) return;
+    const percent = Math.round((100 * (votes.get(c) ?? 0)) / total);
+    const fill = c === q.answer ? "rgba(22,163,74,.22)" : c === pick ? "rgba(220,38,38,.18)" : "rgba(128,128,128,.18)";
+    b.style.backgroundImage = `linear-gradient(to right, ${fill} ${percent}%, transparent ${percent}%)`;
+    b.append(Object.assign(el("b", percent + "%"), { style: "margin-inline-start:auto;padding-inline-start:12px" }));
+  };
+  const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
+  const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
+  const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
+  // **bold** without innerHTML
+  const rich = (tag, cls, text) => make(tag, cls, ...text.split("**").map((t, i) => (i % 2 ? el("b", t) : t)));
+  // Lines that start with one of these emojis open a coloured section
+  const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
+  function explain(q) {
+    if (!q.explanation) return [];
+    const body = make("div", "xbody");
+    let section = body;
+    for (const line of q.explanation.split("\n").filter((l) => l.trim())) {
+      const kind = KINDS[Array.from(line.trim())[0]];
+      if (kind) {
+        section = make("section", "xsec " + kind, rich("h4", "", line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")));
+        body.append(section);
+      } else section.append(rich("p", "", line));
+    }
+    const box = make("details", "xbox", el("summary", "Explanation"), body);
+    box.open = true;
+    return [box];
+  }
+  const answerList = (q, pick) => q.choices?.length
+    ? make("div", "options", ...q.choices.map((c, i) => { const b = optionButton(c, i); mark(b, q, c, pick); return b; }))
+    : el("p", "Answer: " + q.answer);
+
+  // Colour key under the question boxes
+  function legend(study, flagged) {
+    const item = (color, text) => make("span", "", Object.assign(el("i", ""), {
+      style: `display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;border:1px solid ${color};background:color-mix(in srgb, ${color} 15%, transparent)` }), text);
+    const box = make("div", "", ...(study ? [item("#16a34a", "Correct"), item("#dc2626", "Wrong")] : [item("#0891b2", "Answered")]),
+      item("#9ca3af", "Not answered"), make("span", "", "🚩 Flagged (" + flagged + ")"));
+    box.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;margin:10px 0";
+    return box;
+  }
+
+  // One question at a time, with the question boxes beside it (study and exam modes)
+  function run(list, study) {
+    let i = 0, sending = false;
+    const picks = new Map(), flags = new Set(), results = new Map();
+    const done = (q) => (study ? results.has(q) : picks.has(q));
+    const go = (n) => { i = n; say(""); draw(); scrollTo(0, 0); };
+    function draw(confirming) {
+      const q = list[i], shown = study && results.has(q);
+      const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
+      let body;
+      if (q.choices?.length) {
+        const opts = q.choices.map((c, n) => optionButton(c, n, async () => {
+          if (!study) { picks.set(q, c); return draw(); }
+          opts.forEach((o) => (o.disabled = true));
+          picks.set(q, c);
+          if (await save(q, c === q.answer, c)) results.set(q, c === q.answer);
+          else picks.delete(q);
+          if (content.contains(opts[0])) draw();
+        }));
+        opts.forEach((o, n) => {
+          o.setAttribute("aria-pressed", picks.get(q) === q.choices[n]);
+          if (shown) mark(o, q, q.choices[n], picks.get(q));
+        });
+        body = [make("div", "options", ...opts), ...(shown ? explain(q) : [])];
+      } else {
+        // Written question: reveal, then mark yourself
+        const marks = make("div", "marks", ...[["I got it right", true], ["I got it wrong", false]].map(([label, ok]) =>
+          button("btn alt", label, async () => {
+            marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
+            if (await save(q, ok)) results.set(q, ok);
+            if (content.contains(marks)) draw();
+          })));
+        const answer = make("div", "", el("p", "Answer: " + q.answer), ...explain(q), ...(shown ? [] : [marks]));
+        answer.hidden = !shown;
+        const reveal = button("btn", "Show answer", () => { answer.hidden = false; reveal.hidden = true; });
+        reveal.hidden = shown;
+        body = [reveal, answer];
+      }
+      const flag = button("chip", flags.has(q) ? "🚩 Flagged" : "⚑ Flag question", () => { flags.has(q) ? flags.delete(q) : flags.add(q); draw(); });
+      const prev = button("btn alt", "Previous", () => go(i - 1));
+      prev.disabled = !i;
+      const next = button("btn", i === list.length - 1 ? "Finish" : "Next question", () => (i === list.length - 1 ? ask() : go(i + 1)));
+      next.disabled = !done(q);
+      const grid = make("div", "qgrid", ...list.map((x, n) => {
+        const state = !done(x) ? "" : !study ? "answered" : results.get(x) ? "right" : "wrong";
+        const b = button([state, flags.has(x) ? "flagged" : "", n === i ? "current" : ""].join(" "), String(n + 1), () => go(n));
+        b.setAttribute("aria-label", "Question " + (n + 1));
+        return b;
+      }));
+      const count = list.filter(done).length;
+      const side = confirming
+        ? [el("p", "Answered " + count + " of " + list.length + ". Flagged: " + flags.size + "."),
+           button("btn", "Submit now", submit), button("btn alt", "Back to questions", () => draw())]
+        : [button("btn", "Finish and submit", ask)];
+      content.replaceChildren(
+        make("div", "topline", el("span", "Question " + (i + 1) + " of " + list.length), el("span", study ? "📖 Study mode" : "⏱ Exam mode")),
+        bar,
+        make("div", "run",
+          make("div", "card", make("div", "qhead", tags(q), flag), ...stem(q), ...body, make("div", "qnav", prev, next)),
+          make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
+            legend(study, flags.size), ...side)),
+        button("chip", "End session", setup));
+    }
+    const ask = () => { draw(true); content.querySelector(".side").scrollIntoView({ block: "nearest" }); };
+    async function submit() {
+      if (sending) return;
+      sending = true;
+      if (!study) {
+        const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer, choice: c }));
+        if (answers.length) {
+          const { error } = await db.from("attempts").insert(answers);
+          if (error) { sending = false; return say("Couldn't save your answers. Try again."); }
+          answers.forEach((a) => { last.set(a.question_id, a.correct); tally(a.question_id, a.choice); });
+        }
+        list.forEach((q) => picks.has(q) && results.set(q, picks.get(q) === q.answer));
+      }
+      const score = list.filter((q) => results.get(q)).length;
+      content.replaceChildren(
+        make("div", "card result",
+          make("div", "score", el("b", Math.round((score / list.length) * 100) + "%"), el("small", score + " of " + list.length)),
+          button("btn", "New test", setup)),
+        ...list.map((q, n) => make("div", "card",
+          make("div", "qhead", el("strong", "Question " + (n + 1)), el("span", results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : "Not answered")), tags(q),
+          ...stem(q), answerList(q, picks.get(q)), ...explain(q))));
+      scrollTo(0, 0);
+    }
+    go(0);
+  }
+  const exam = (list) => run(list, false);
+  const play = (list) => run(list, true);
+
+  // Browse: every question with its answer and explanation, nothing is recorded
+  function read(list) {
+    say("");
+    content.replaceChildren(button("btn", "Back to setup", setup), ...list.map((q, n) => make("div", "card",
+      make("div", "qhead", el("strong", (n + 1) + " / " + list.length), tags(q)), ...stem(q), answerList(q), ...explain(q))));
+    scrollTo(0, 0);
+  }
+}
+
+// ---------- Footer on every page ----------
+// A platform appears once its link is filled in
+const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.facebook.com/medicine.surgery.mutah", YouTube: "https://www.youtube.com/@medicinesurgerymutah", Instagram: "", Telegram: "" };
+(() => {
+  const style = el("style", `
+footer.site-footer{margin:32px 0 0;padding:28px 20px 14px;text-align:center;line-height:1.6;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.site-footer .in{display:flex;flex-direction:column;align-items:center;gap:18px}
+.site-footer .about{display:flex;flex-direction:column;align-items:center;gap:10px}
+.site-footer img{width:60px;height:60px;object-fit:contain}
+.site-footer p{margin:0;max-width:26rem}
+.site-footer .about p{color:var(--ink);font-weight:700;font-size:1rem;text-wrap:balance}
+.site-footer h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.site-footer ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px}
+.site-footer a{color:var(--muted);text-decoration:none;font-weight:500}
+.site-footer a[href]:hover{color:var(--cyan)}
+.site-footer .social{gap:10px}
+.site-footer .social a{display:block;min-width:6.5rem;padding:6px 14px;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+.site-footer .copy{max-width:1160px;margin:20px auto 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8rem}`);
+  const list = (title, links, cls) => {
+    const column = el("div", ""), ul = Object.assign(el("ul", ""), { className: cls });
+    ul.append(...links.map(([text, href]) => {
+      const a = el("a", text), li = el("li", "");
+      if (href) a.href = href;
+      if (href.startsWith("https://")) Object.assign(a, { target: "_blank", rel: "noopener" });
+      li.append(a);
+      return li;
+    }));
+    column.append(el("h2", title), ul);
+    return column;
+  };
+  const about = Object.assign(el("div", ""), { className: "about" });
+  about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
+    el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."));
+  const inner = Object.assign(el("div", ""), { className: "in" });
+  inner.append(about,
+    list("Pages", [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]], "pages"),
+    list("Follow us", Object.entries(SOCIAL).filter(([, href]) => href), "social"));
+  const footer = Object.assign(el("footer", ""), { className: "site-footer" });
+  footer.append(inner, Object.assign(el("p", "© " + new Date().getFullYear() + " Lajneh"), { className: "copy" }));
+  document.querySelector("body > footer")?.remove();
+  document.head.append(style);
+  document.body.append(footer);
+})();
