@@ -40,11 +40,25 @@ async function loadRows() {
   catch { return say("Couldn't load questions."); }
   const topics = [...new Set(rows.map((q) => q.topic).filter(Boolean))].sort();
   const keep = $("topic").value;
-  $("topic").replaceChildren(new Option("All lectures", ""), ...topics.map((t) => new Option(t)));
+  $("topic").replaceChildren(new Option("All lectures", ""), ...topics.map((t) => new Option(t + " (" + examSummary(t) + ")", t)));
   if (topics.includes(keep)) $("topic").value = keep;
+  showExam();
   $("topics").replaceChildren(...topics.map((t) => new Option(t)));
   boxes.clear();
   draw();
+}
+
+// Where each lecture's questions are now, e.g. "Mid" or "Mid 12, Final 3"
+function examSummary(topic) {
+  const list = rows.filter((q) => q.topic === topic);
+  const found = EXAMS.map(([v, t]) => [t, list.filter((q) => (q.exam || "") === v).length]).filter(([, n]) => n);
+  return found.length === 1 ? found[0][0] : found.map(([t, n]) => t + " " + n).join(", ");
+}
+// The exam list follows the selected lecture
+function showExam() {
+  const topic = $("topic").value;
+  const values = [...new Set(rows.filter((q) => q.topic === topic).map((q) => q.exam || ""))];
+  $("bulkExam").value = !topic ? "" : values.length === 1 ? values[0] : "mixed";
 }
 
 const boxes = new Map();
@@ -587,10 +601,12 @@ $("delCourse").onclick = async () => {
   if (!fail(error)) loadCourses();
 };
 $("importExam").append(...examOptions());
-$("bulkExam").append(...examOptions());
+$("bulkExam").append(...examOptions(), Object.assign(new Option("Mixed (choose one)", "mixed"), { disabled: true }));
+$("topic").addEventListener("change", showExam);
 $("doExam").onclick = async () => {
   const topic = $("topic").value;
   if (!topic) return say("Choose a lecture first.");
+  if ($("bulkExam").value === "mixed") return say("This lecture is mixed. Choose the exam to move it to.");
   const label = $("bulkExam").selectedOptions[0].text;
   if (!confirm(`Set "${label}" for every question in "${topic}"?`)) return;
   const { error } = await db.from("questions").update({ exam: $("bulkExam").value }).eq("subject_id", course()).eq("topic", topic);
