@@ -223,7 +223,7 @@ function editor(q) {
     save.disabled = true;
     let link = image.value.trim() || null;
     if (file.files[0]) {
-      const path = crypto.randomUUID() + "." + file.files[0].name.split(".").pop();
+      const path = "questions/" + (q?.subject_id ?? course()) + "/manual-" + crypto.randomUUID() + "." + file.files[0].name.split(".").pop().toLowerCase();
       const { error } = await db.storage.from("images").upload(path, file.files[0]);
       if (fail(error)) return (save.disabled = false);
       link = db.storage.from("images").getPublicUrl(path).data.publicUrl;
