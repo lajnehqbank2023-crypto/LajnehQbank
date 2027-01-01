@@ -528,7 +528,7 @@ async function showQuestions(subject) {
   };
   const answerBox = (lines) => {
     const box = make("div", "", ...lines.map((l) => rich("div", "", l)));
-    box.style.cssText = "background:rgba(245,185,66,.14);border:1px solid #f5b942;border-radius:12px;padding:12px 18px;margin:8px 0;line-height:1.7";
+    box.style.cssText = "background:rgba(8,127,131,.08);border:1px solid rgba(8,127,131,.35);border-radius:12px;padding:12px 18px;margin:8px 0;line-height:1.7";
     return box;
   };
   // opened: indexes of the sub-questions whose answer is showing
@@ -537,7 +537,7 @@ async function showQuestions(subject) {
     const toggle = button("btn alt", "", () => { opened.has(n) ? opened.delete(n) : opened.add(n); sync(); });
     const sync = () => {
       box.hidden = !opened.has(n);
-      toggle.textContent = opened.has(n) ? "🙈 Hide answer" : "👁 Reveal answer";
+      toggle.textContent = opened.has(n) ? "Hide answer" : "👁 Reveal answer";
     };
     sync();
     const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + p.ask)] : []), box, toggle);
