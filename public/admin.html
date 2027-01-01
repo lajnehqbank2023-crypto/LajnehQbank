@@ -6,7 +6,7 @@
 <nav><a href="dashboard.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth">Log in</a></span></nav>
 <main class="adm"><p id="msg" role="status">Checking access…</p>
 <div id="panel" hidden>
-<div class="shell"><header class="top"><h1>Control panel</h1><div class="tabs"><button class="btn" data-main="content">Courses and questions</button><button class="btn alt" data-main="years">Courses by year</button><button class="btn alt" data-main="analytics">Analytics</button></div></header><div class="work">
+<div class="shell"><header class="top"><h1>Control panel</h1><div class="tabs"><button class="btn" data-main="content">Courses and questions</button><button class="btn alt" data-main="years">Courses by year</button><button class="btn alt" data-main="analytics">Analytics</button><button class="btn alt" data-main="notify">Notifications</button></div></header><div class="work">
 <div id="content">
 <div class="toolbar"><select id="course" aria-label="Course"></select><select id="topic" aria-label="Lecture"></select><button class="btn" data-view="add">Add question</button>
 <details class="menu" id="menu"><summary>More</summary><div><button class="btn" data-view="json">Import JSON</button><button class="btn" id="export">Export JSON</button><a class="btn" id="open">Student view</a><hr><button class="btn" id="newCourse">New course</button><button class="btn" id="editCourse">Edit course</button><button class="btn danger" id="delCourse">Delete course</button></div></details></div>
@@ -20,7 +20,20 @@
 <section id="json" hidden><div class="box"><button class="btn alt" type="button" id="copyPrompt">Copy prompt for the selected course</button><textarea id="promptText" rows="6" dir="ltr" aria-label="Conversion prompt" readonly hidden></textarea></div><div class="box"><label>Pictures for the selected course (1.jpg, 2.png…), after importing its JSON<input type="file" id="pictures" accept="image/*" multiple></label><p id="pictureReport" role="status"></p></div><div class="box"><label>Exam for these files<select id="importExam"></select></label><label>lajneh-questions/v1 files<input type="file" id="files" accept=".json" multiple></label><label>Or paste JSON text<textarea id="jsonText" rows="10" dir="ltr" spellcheck="false" placeholder='{"format":"lajneh-questions/v1","course":{"name":"…"},"questions":[{"stem":"…","choices":["…","…"],"answer":"…"}]}'></textarea></label><button class="btn" type="button" id="importText">Preview text</button><p id="report" role="status"></p><p>The course and subjects are created from the JSON. Questions already there are skipped.</p></div><div id="preview"></div></section>
 <datalist id="topics"></datalist></div>
 <div id="years" hidden><div class="seg" id="yearTabs" role="group" aria-label="Year"></div><div class="bar"><input id="yearSearch" placeholder="Search courses" aria-label="Search courses"></div><p id="yearStatus" role="status"></p><div class="box"><h2 id="inTitle"></h2><div id="inYear"></div></div><div class="box"><h2>Other courses</h2><div id="outYear"></div></div></div>
+<div id="notify" hidden><form class="box" id="pushForm"><label>Send to<select id="pushYear"><option value="">All students</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5</option><option value="6">Year 6</option></select></label><label>Title<input id="pushTitle" dir="auto" maxlength="100" required></label><label>Message<textarea id="pushBody" dir="auto" rows="4" maxlength="500" required></textarea></label><button class="btn">Send notification</button><p id="pushStatus" role="status"></p></form></div>
 <div id="analytics" hidden><div class="stats" id="stats"></div><div class="two"><div class="box"><h2>Questions per course</h2><div id="perCourse"></div></div><div class="box"><h2>Most active students</h2><div id="top"></div></div></div>
 <div class="box"><h2>Students</h2><div class="bar"><input id="who" placeholder="Search name, phone or email"><select id="order" aria-label="Sort students"><option value="active">Recently active</option><option value="answers">Most answers</option><option value="accuracy">Highest accuracy</option><option value="joined">Newest</option></select><button class="btn alt" id="csv">Export CSV</button></div><div class="bar"><button class="btn alt" type="button" id="promote">Move all students up one year</button><button class="btn alt" type="button" id="undo">Undo last move</button></div><p id="total"></p><div id="people"></div></div></div></div></div></div></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=18"></script>
-<script src="admin.js?v=25"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=19"></script>
+<script src="admin.js?v=25"></script><script>
+$("pushForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const year = $("pushYear").value;
+  if (!confirm("Send this notification to " + $("pushYear").selectedOptions[0].text + "?")) return;
+  const button = e.target.querySelector("button");
+  button.disabled = true;
+  $("pushStatus").textContent = "Sending…";
+  const { data, error } = await db.functions.invoke("send-push", { body: { title: $("pushTitle").value, body: $("pushBody").value, year: year ? Number(year) : null } });
+  $("pushStatus").textContent = error ? "Not sent: " + error.message : "Sent to " + data.sent + " devices. Failed: " + data.failed;
+  button.disabled = false;
+};
+</script></body></html>
