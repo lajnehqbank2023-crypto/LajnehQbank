@@ -70,7 +70,7 @@
 </main>
 <footer>© Lajneh · Academic Team · Medicine and Surgery Committee, Mu’tah University</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js?v=18"></script>
+<script src="config.js"></script><script src="app.js?v=19"></script>
 <script>
 (async () => {
   const { data, error } = await db.rpc("home_courses");
@@ -118,6 +118,27 @@
   };
   $("search").oninput = $("level").onchange = draw;
   draw();
+})();
+</script>
+<script>
+(() => {
+  // iPhone and iPad have no install prompt, so show the steps (not when already installed or dismissed)
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  let closed = false;
+  try { closed = localStorage.getItem("iosHintClosed") === "1"; } catch {}
+  if (!ios || installed || closed) return;
+  const box = document.createElement("div");
+  box.dir = "rtl";
+  box.style.cssText = "position:fixed;z-index:1000;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:14px 16px;border-radius:14px;background:#081b2b;color:#fff;border:1px solid #ffffff40;box-shadow:0 8px 30px #0006;font-size:15px;line-height:1.7";
+  box.textContent = "لتثبيت التطبيق: افتح الموقع في Safari، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "حسناً";
+  close.style.cssText = "display:block;margin-top:8px;padding:6px 18px;border:0;border-radius:8px;background:#fff;color:#081b2b;font:inherit";
+  close.onclick = () => { box.remove(); try { localStorage.setItem("iosHintClosed", "1"); } catch {} };
+  box.append(close);
+  document.body.append(box);
 })();
 </script>
 </body></html>
