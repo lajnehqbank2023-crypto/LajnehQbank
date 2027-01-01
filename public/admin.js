@@ -20,6 +20,41 @@ async function uploadToR2(file, courseId, name) {
   if (!res.ok || !out.url) throw new Error(out.error ?? "Upload failed (" + res.status + ")");
   return out.url;
 }
+// Drawings inside explanations: "[img:12 - ...]" waits for its file, "[pic:https://...]" is uploaded
+const expPics = (text) => [...(text ?? "").matchAll(/\[pic:(https:\/\/[^\]\s]+)\]/g)].map((m) => m[1]);
+const expWaiting = (text) => [...(text ?? "").matchAll(/\[img:(\d+)[^\]\n]*\]/g)].map((m) => Number(m[1]));
+const expNumbers = (text) => [...expWaiting(text), ...expPics(text).map(imageNo)];
+const picturesOf = (q) => [q.image, ...expPics(q.explanation)];
+// Deletes picture files that no question or course uses any more. Returns a warning, or "" when all went well
+async function deletePictures(urls) {
+  const list = [...new Set(urls.filter((u) => u?.startsWith("https://")))];
+  let failed = 0;
+  for (let i = 0; i < list.length; i += 50) {
+    const part = list.slice(i, i + 50);
+    const results = await Promise.all(["questions", "subjects"].map((t) => db.from(t).select("image").in("image", part)));
+    // If the check itself fails, keep the files
+    if (results.some((r) => r.error)) { failed += part.length; continue; }
+    const used = new Set(results.flatMap((r) => r.data.map((x) => x.image)));
+    for (const url of part.filter((u) => !used.has(u))) {
+      try {
+        const inText = await db.from("questions").select("id").like("explanation", "%[pic:" + url + "]%").limit(1);
+        if (inText.error) { failed++; continue; }
+        if (inText.data.length) continue;
+        const stored = url.match(/\/storage\/v1\/object\/public\/images\/([^?#]+)/);
+        if (stored) {
+          const { data, error } = await db.storage.from("images").remove([decodeURIComponent(stored[1])]);
+          if (error || !data?.length) failed++;
+        } else if (/\/courses\/\d+\//.test(url)) {
+          const { data } = await db.auth.getSession();
+          const res = await fetch(UPLOAD_URL + "/?url=" + encodeURIComponent(url), { method: "DELETE", headers: { Authorization: "Bearer " + data.session?.access_token } });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok || !out.deleted) failed++;
+        } // Links to other websites are not ours to delete
+      } catch { failed++; }
+    }
+  }
+  return failed ? " " + failed + " picture file(s) could not be deleted from storage." : "";
+}
 const view = (name) => {
   for (const b of document.querySelectorAll("[data-view]")) {
     if (b.dataset.view === "list") b.hidden = name === "list";
@@ -145,8 +180,12 @@ const node = (tag, cls, text = "") => Object.assign(el(tag, text), { className: 
 const letter = (i) => String.fromCharCode(65 + i);
 async function remove(q) {
   if (!confirm("Delete this question?")) return;
-  const { error } = await db.from("questions").delete().eq("id", q.id);
-  if (!fail(error)) { say("Deleted."); loadRows(); }
+  const { data, error } = await db.from("questions").delete().eq("id", q.id).select("image,explanation");
+  if (fail(error)) return;
+  if (!data.length) return say("Not deleted: no permission, or it was already deleted.");
+  const warning = await deletePictures(data.flatMap(picturesOf));
+  await loadRows();
+  say("Deleted." + warning);
 }
 function card(q) {
   const box = node("article", "box qcard");
@@ -165,7 +204,8 @@ function card(q) {
     box.append(q.choices.length ? list : node("p", "choice right", q.answer || "No answer yet"));
     if (q.explanation) {
       const more = node("details", "why");
-      more.append(el("summary", "Explanation"), node("p", "", q.explanation.replaceAll("**", "")));
+      more.append(el("summary", "Explanation"), node("p", "", q.explanation.replace(/\[pic:[^\]]*\]/g, "").replaceAll("**", "")),
+        ...expPics(q.explanation).map((src) => Object.assign(node("img", "qpic"), { src, alt: "Illustration", loading: "lazy" })));
       box.append(more);
     }
     const bar = node("div", "bar"), edit = node("button", "btn alt", "Edit"), del = node("button", "btn alt danger", "Delete");
@@ -218,6 +258,11 @@ function editor(q) {
   const years = field("Years, e.g. 2023, 2024", "input", (q?.years ?? []).join(", "));
   const image = field("Picture link", "input", q?.image ?? "");
   const file = field("Or upload a picture", "input", ""); file.type = "file"; file.accept = "image/*";
+  if (q?.image) {
+    const drop = el("button", "Delete picture"); drop.type = "button"; drop.className = "btn alt danger";
+    drop.onclick = () => { image.value = ""; file.value = ""; say("Press Save to delete the picture."); };
+    form.append(drop);
+  }
   const review = field("Review note (clear it to publish)", "input", q?.review ?? "");
   const save = el("button", "Save"); save.className = "btn"; form.append(save);
   if (q) {
@@ -245,7 +290,10 @@ function editor(q) {
     const { error } = q ? await db.from("questions").update(row).eq("id", q.id) : await db.from("questions").insert(row);
     save.disabled = false;
     if (fail(error)) return;
-    say("Saved.");
+    // The old file goes only after the new value is saved
+    const kept = [link, ...expPics(row.explanation)];
+    const warning = q ? await deletePictures(picturesOf(q).filter((u) => !kept.includes(u))) : "";
+    say("Saved." + warning);
     await loadRows();
     if (!q) newForm(row.topic);
   };
@@ -274,7 +322,7 @@ async function importFile(file) {
   const fresh = list.filter((q) => !have.has(key(q)));
   // Refuse picture numbers that another question or stored file already uses
   const used = await usedNumbers(target?.id);
-  const clash = [...new Set(fresh.map((q) => imageNo(q.image)).filter((n) => used.has(n)))];
+  const clash = [...new Set(fresh.flatMap((q) => [imageNo(q.image), ...expNumbers(q.explanation)]).filter((n) => used.has(n)))];
   if (clash.length) throw new Error("picture numbers already used in this course: " + clash.join(", ") + ". The next free number is " + (Math.max(...used) + 1));
   if (!target) {
     const res = await db.from("subjects").insert({ name: data.course.name, level: data.course.level }).select("id,name").single();
@@ -505,11 +553,13 @@ $("courseForm").onsubmit = async (e) => {
     if (fail(error)) return (button.disabled = false);
     row.image = db.storage.from("images").getPublicUrl(path).data.publicUrl;
   }
+  const old = courses.find((c) => c.id === editing)?.image;
   const query = editing ? db.from("subjects").update(row).eq("id", editing) : db.from("subjects").insert(row);
   const { data, error } = await query.select("id").single();
   button.disabled = false;
   if (fail(error)) return;
-  form.hidden = true; say("Course saved."); loadCourses(data.id);
+  const warning = row.image && old ? await deletePictures([old]) : "";
+  form.hidden = true; say("Course saved." + warning); loadCourses(data.id);
 };
 let students = [], shown = [];
 const accuracy = (p) => (Number(p.answered) ? p.correct / p.answered : -1);
@@ -648,8 +698,17 @@ document.querySelectorAll("[data-main]").forEach((b) => (b.onclick = () => secti
 $("delCourse").onclick = async () => {
   const c = courses.find((x) => x.id === course());
   if (!c || !confirm(`Delete "${c.name}", all its questions and the students' answers to them?`)) return;
-  const { error } = await db.from("subjects").delete().eq("id", course());
-  if (!fail(error)) loadCourses();
+  // Collect the picture links before the rows are gone
+  let pictures;
+  try { pictures = [c.image, ...(await fetchAll(c.id)).flatMap(picturesOf)]; }
+  catch { return say("Couldn't load questions, so nothing was deleted."); }
+  const { data, error } = await db.from("subjects").delete().eq("id", c.id).select("id");
+  if (fail(error)) return;
+  if (!data.length) return say("Not deleted: no permission.");
+  say("Deleting pictures…");
+  const warning = await deletePictures(pictures);
+  await loadCourses();
+  say("Course deleted." + warning);
 };
 $("importExam").append(...examOptions());
 $("bulkExam").append(...examOptions(), Object.assign(new Option("Mixed (choose one)", "mixed"), { disabled: true }));
@@ -722,6 +781,7 @@ async function usedNumbers(courseId) {
     data.forEach((f) => used.add(parseInt(f.name, 10)));
     if (data.length < 1000) break;
   }
+  (await fetchAll(courseId)).forEach((q) => expNumbers(q.explanation).forEach((n) => used.add(n)));
   return new Set([...used].filter((n) => n > 0));
 }
 
@@ -730,12 +790,14 @@ $("copyPrompt").onclick = async () => {
     const c = courses.find((x) => x.id === course());
     if (!c) throw new Error("choose the course first (More, then New course if it is new)");
     // Years 1 to 3 share one prompt. Other courses get theirs when it is added here
-    if (!["year-1", "year-2", "year-3"].includes(c.level)) throw new Error(c.level ? "no prompt for " + c.level + " courses yet" : "set the course level first (More, then Edit course)");
-    const res = await fetch("prompt.txt", { cache: "no-store" });
-    if (!res.ok) throw new Error("prompt.txt is missing from the site");
+    const pediatric = /p(a)?ediatric/i.test(c.name);
+    if (!pediatric && !["year-1", "year-2", "year-3"].includes(c.level)) throw new Error(c.level ? "no prompt for " + c.level + " courses yet" : "set the course level first (More, then Edit course)");
+    const res = await fetch(pediatric ? "prompt-pediatrics.txt" : "prompt.txt", { cache: "no-store" });
+    if (!res.ok) throw new Error("the prompt file is missing from the site");
     // Pictures added by hand have no number, so the count of the course's pictures counts too
     const pictures = new Set((await imageRows("%", c.id)).map((q) => q.image)).size;
-    const next = Math.max(pictures, ...(await usedNumbers(c.id))) + 1;
+    // Pediatrics numbers continue after the question count: 10 questions, so pictures start at 11
+    const next = Math.max(pictures, pediatric ? (await fetchAll(c.id)).length : 0, ...(await usedNumbers(c.id))) + 1;
     const text = "IMPORTANT: start numbering the new pictures from " + next + " (details at the end).\n\n" + (await res.text()) + `
 
 PICTURE NUMBERING (this replaces every earlier instruction about the "image" format)
@@ -760,21 +822,29 @@ async function uploadPictures(files, courseId = course()) {
   input.disabled = true;
   $("pictureReport").textContent = "Uploading…";
   try {
-    const waiting = await imageRows("img:%", courseId);
+    const all = await fetchAll(courseId);
+    const waiting = all.filter((q) => q.image?.startsWith("img:"));
     for (const file of files) {
       const found = file.name.match(/^(\d+)\.(jpe?g|png|webp|gif)$/i);
       if (!found) { problems.push(file.name + ": name it like 30.jpg"); continue; }
       const n = Number(found[1]);
       const ids = waiting.filter((q) => imageNo(q.image) === n).map((q) => q.id);
-      if (!ids.length) { problems.push(file.name + ": no question is waiting for it"); continue; }
+      const inText = all.filter((q) => expWaiting(q.explanation).includes(n));
+      if (!ids.length && !inText.length) { problems.push(file.name + ": no question is waiting for it"); continue; }
       let link;
       try { link = await uploadToR2(file, courseId, n + "." + found[2].toLowerCase()); }
       catch (error) { problems.push(file.name + ": " + error.message); continue; }
-      const { data, error } = await db.from("questions").update({ image: link }).in("id", ids).select("id");
-      if (error || !data?.length) { problems.push(file.name + ": uploaded but not linked. " + (error?.message ?? "No permission.")); continue; }
+      const updates = ids.length ? [db.from("questions").update({ image: link }).in("id", ids).select("id")] : [];
+      for (const q of inText) {
+        q.explanation = q.explanation.replace(new RegExp("\\[img:" + n + "(?!\\d)[^\\]\\n]*\\]", "g"), () => "[pic:" + link + "]");
+        updates.push(db.from("questions").update({ explanation: q.explanation }).eq("id", q.id).select("id"));
+      }
+      const results = await Promise.all(updates);
+      const bad = results.find((r) => r.error || !r.data?.length);
+      if (bad) { problems.push(file.name + ": uploaded but not linked. " + (bad.error?.message ?? "No permission.")); continue; }
       done.push(n);
     }
-    const left = [...new Set((await imageRows("img:%", courseId)).map((q) => imageNo(q.image)))].sort((a, b) => a - b);
+    const left = [...new Set((await fetchAll(courseId)).flatMap((q) => [...(q.image?.startsWith("img:") ? [imageNo(q.image)] : []), ...expWaiting(q.explanation)]))].sort((a, b) => a - b);
     $("pictureReport").textContent = [done.length + " pictures linked", ...problems, left.length ? "Still waiting: " + left.join(", ") : "No numbered pictures waiting"].join(" · ");
     await loadRows();
   } catch (error) { $("pictureReport").textContent = "Upload stopped: " + error.message; }
