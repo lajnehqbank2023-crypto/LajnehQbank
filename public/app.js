@@ -272,7 +272,45 @@ async function showQuestions(subject) {
   };
   const button = (cls, text, onclick) => Object.assign(make("button", cls, text), { type: "button", onclick });
   const plain = (t) => make("p", "answer", t.replaceAll("**", ""));
-  const picture = (q) => (q.image ? [Object.assign(make("img", "pic"), { src: q.image, alt: "Question picture" })] : []);
+  // Fixed 4:3 frame: the whole picture always shows; drag the bottom-right corner to resize
+  const zoomable = (src) => {
+    const img = Object.assign(make("img", ""), { src, alt: "Question picture", draggable: false });
+    img.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+    const handle = button("", "⤡", null);
+    handle.setAttribute("aria-label", "Resize picture");
+    handle.style.cssText = "position:absolute;right:0;bottom:0;width:40px;height:40px;padding:0;border:0;border-radius:10px 0 8px 0;background:rgba(8,27,43,.75);color:#fff;font-size:22px;cursor:nwse-resize;touch-action:none";
+    const box = make("div", "", img, handle);
+    box.style.cssText = "position:relative;width:min(100%,460px);aspect-ratio:4/3;background:rgba(128,128,128,.12);border-radius:8px";
+    const frame = make("div", "", box);
+    frame.style.cssText = "overflow-x:auto;max-width:100%;margin:12px 0";
+    // From the normal size up to three times the available width
+    const resize = (width) => {
+      const base = Math.min(frame.clientWidth, 460);
+      box.style.width = Math.min(Math.max(width, base), frame.clientWidth * 3) + "px";
+      frame.scrollLeft = frame.scrollWidth;
+    };
+    let start = null;
+    handle.onpointerdown = (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      start = { x: e.clientX, y: e.clientY, width: box.offsetWidth };
+    };
+    handle.onpointermove = (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = ((e.clientY - start.y) * 4) / 3;
+      // Follow the larger movement, so dragging down alone also works on phones
+      resize(start.width + (Math.abs(dx) > Math.abs(dy) ? dx : dy));
+    };
+    handle.onpointerup = handle.onpointercancel = () => { start = null; };
+    handle.onkeydown = (e) => {
+      const step = { ArrowRight: 40, ArrowDown: 40, ArrowLeft: -40, ArrowUp: -40 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      resize(box.offsetWidth + step);
+    };
+    return frame;
+  };
+  const picture = (q) => (q.image ? [zoomable(q.image)] : []);
   const content = make("div", "content");
   $("questions").replaceChildren(make("div", "quiz",
     button("chip", "‹ All courses", () => window.showCourses()), content));
