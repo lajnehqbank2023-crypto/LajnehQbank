@@ -4,24 +4,35 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
 <style>
 [hidden]{display:none!important}
-.os-wrap{display:flex;flex-wrap:wrap-reverse;gap:18px;align-items:flex-start}
+.os-wrap{display:flex;flex-wrap:wrap-reverse;gap:20px;align-items:flex-start}
 .os-main{flex:999 1 420px;min-width:0}
-.os-queue{flex:1 1 230px;position:sticky;top:12px;padding:16px;border-radius:16px;background:#062a40;color:#fff}
-.os-queue li{margin:6px 0}
+.os-queue{flex:1 1 240px;position:sticky;top:12px;padding:20px;border-radius:22px;background:linear-gradient(160deg,#0b3a59,#061f33);color:#fff}
+.os-queue h2{margin-top:0}
+.os-queue li{margin:8px 0}
 .os-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.os-bar input,.os-bar select,.os-bar button,.os-queue input,.os-card button,.os-ghost{font:inherit;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.os-bar input,.os-bar select,.os-bar button,.os-queue input,.os-card button,.os-ghost{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none}
 .os-bar input{flex:1 1 220px;cursor:text}
 .os-queue input{width:4.5em}
-.os-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
-.os-card{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:20px;border:1px solid var(--line);background:var(--panel)}
+.os-wrap button:focus-visible,.os-run button:focus-visible,a.os-card:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.os-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:14px}
+.os-card{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;transition:border-color .2s,box-shadow .2s}
+.os-card:hover{border-color:var(--cyan);box-shadow:0 10px 28px #00000026}
 .os-card h3,.os-card p{margin:0}
 .os-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
-.os-yield{padding:2px 10px;border:1px solid #d99a2b;border-radius:999px;color:#d99a2b}
+.os-yield{padding:2px 10px;border-radius:999px;background:#d99a2b26;color:#d99a2b}
 .os-foot{margin-top:auto;justify-content:space-between}
-.os-card .os-add{background:#062a40;color:#fff}
-.os-run{max-width:720px}
-.os-run label{display:block;margin:8px 0}
+.os-card .os-add{background:#0b3a59;color:#fff}
+.os-run{max-width:760px;margin:16px auto;padding:28px;border-radius:24px;text-align:start}
+.os-run label{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.os-run label:has(:checked){border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent)}
+.os-run textarea{font:inherit;padding:12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.os-steps{display:flex;gap:6px;margin-bottom:20px}
+.os-steps span{flex:1;padding-top:8px;border-top:4px solid var(--line);font-size:.8rem;color:var(--muted)}
+.os-steps span.on{border-color:var(--cyan);color:var(--ink);font-weight:700}
+.os-clock{display:flex;flex-direction:column;align-items:center;gap:12px;margin:8px 0 20px}
+.os-ring{display:grid;place-items:center;width:150px;height:150px;border-radius:50%;background:radial-gradient(closest-side,var(--panel) 86%,transparent 87%),conic-gradient(var(--cyan) calc(var(--p,1) * 1turn),var(--line) 0)}
 .os-time{font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.os-ring.paused .os-time{color:var(--muted)}
 </style>
 </head><body class="student">
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a><a href="login.html" id="auth">Login</a></span></nav>
@@ -110,15 +121,32 @@
   }
 
   let timer;
-  const countdown = (node, minutes, end) => {
+  // مؤقت دائري يمكن إيقافه وتكملته
+  const countdown = (ring, minutes, end) => {
     clearInterval(timer);
-    const until = Date.now() + minutes * 60000;
+    const total = minutes * 60000, time = ring.firstChild;
+    let left = total, until = Date.now() + total, paused = false;
+    const show = () => {
+      const sec = Math.ceil(left / 1000);
+      time.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      ring.style.setProperty("--p", total ? left / total : 0);
+    };
     const tick = () => {
-      const left = Math.max(0, Math.round((until - Date.now()) / 1000));
-      node.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      if (paused) return;
+      left = Math.max(0, until - Date.now());
+      show();
       if (!left) { clearInterval(timer); end(); }
     };
-    timer = setInterval(tick, 500);
+    const pause = button("⏸ Pause timer", () => {
+      if (!paused) left = Math.max(0, until - Date.now());
+      else until = Date.now() + left;
+      paused = !paused;
+      ring.classList.toggle("paused", paused);
+      pause.textContent = paused ? "▶ Resume timer" : "⏸ Pause timer";
+      show();
+    }, "os-ghost");
+    ring.after(pause);
+    timer = setInterval(tick, 250);
     tick();
   };
   const leave = () => { clearInterval(timer); $("run").hidden = true; $("board").hidden = false; draw(); };
@@ -129,32 +157,39 @@
     $("board").hidden = true;
     $("run").hidden = false;
     const extra = x.extra ?? [];
-    const clock = Object.assign(el("div", ""), { className: "os-time" });
+    const clock = () => row("os-clock", row("os-ring", Object.assign(el("div", ""), { className: "os-time" })));
     const text = (tag, value) => Object.assign(el(tag, value), { dir: "auto", style: "white-space:pre-line" });
     const check = (label) => {
       const wrap = el("label", ""), box = Object.assign(el("input", ""), { type: "checkbox" });
       wrap.append(box, " " + label);
       return { wrap, box };
     };
-    const screen = (...nodes) => { say(""); $("run").replaceChildren(...nodes); $("run").scrollIntoView(); };
+    const screen = (step, ...nodes) => {
+      say("");
+      const steps = row("os-steps", ...["Question", "History", "Checklist", ...(extra.length ? ["Extra"] : []), "Result"].map((name) => Object.assign(el("span", name), { className: name === step ? "on" : "" })));
+      $("run").replaceChildren(steps, ...nodes);
+      $("run").scrollIntoView();
+    };
     const quit = () => button("Leave", leave, "os-ghost");
     const boxes = x.checklist.map(check);
     const inputs = extra.map(() => Object.assign(el("textarea", ""), { rows: 3, dir: "auto", style: "width:100%" }));
 
     const read = () => {
-      screen(el("p", "Read the question"), clock, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
-      countdown(clock, Math.max(0, Number($("read").value) || 0), history);
+      const face = clock();
+      screen("Question", face, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
+      countdown(face.firstChild, Math.max(0, Number($("read").value) || 0), history);
     };
     const history = () => {
-      screen(clock, text("h2", x.task || "Take a history from the patient."), text("p", x.about), button("Next", asked, "btn"), " ", quit());
-      countdown(clock, Number($("length").value) || 8, asked);
+      const face = clock();
+      screen("History", face, text("h2", x.task || "Take a history from the patient."), text("p", x.about), button("Next", asked, "btn"), " ", quit());
+      countdown(face.firstChild, Number($("length").value) || 8, asked);
     };
     const asked = () => {
       clearInterval(timer);
-      screen(el("h2", "Which of these did you ask?"), ...boxes.map((b) => b.wrap),
+      screen("Checklist", el("h2", "Which of these did you ask?"), ...boxes.map((b) => b.wrap),
         button(extra.length ? "Next" : "Finish", extra.length ? questions : result, "btn"), " ", quit());
     };
-    const questions = () => screen(el("h2", "Additional questions"),
+    const questions = () => screen("Extra", el("h2", "Additional questions"),
       ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), inputs[i]]),
       button("Back", asked, "os-ghost"), " ", button("Finish", result, "btn"), " ", quit());
     const result = () => {
@@ -172,7 +207,7 @@
       marks.forEach((m) => (m.box.onchange = grade));
       grade();
       queue.shift();
-      screen(el("h2", "Your result"), score, detail,
+      screen("Result", el("h2", "Your result"), score, detail,
         el("h3", "History questions"),
         ...x.checklist.map((item, i) => text("p", (boxes[i].box.checked ? "✅ " : "❌ Missed: ") + item)),
         ...(extra.length ? [el("h3", "Additional questions"), el("p", "Compare your answers, then tick the correct ones.")] : []),
