@@ -231,7 +231,7 @@ function editor(q) {
     const wrap = el("label", label); wrap.append(input); form.append(wrap);
     return input;
   };
-  const topic = field("Lecture (pick one or type a new one)", "input", q?.topic ?? $("topic").value);
+  const topic = field("Lecture (pick or type). For a sub-title: Main > Sub", "input", q?.topic ?? $("topic").value);
   topic.setAttribute("list", "topics"); topic.required = true;
   const exam = field("Exam", "select", "");
   exam.append(...examOptions());
@@ -253,7 +253,7 @@ function editor(q) {
   more.type = "button"; more.onclick = () => addChoice();
   group.append(el("legend", "Choices: click a letter to mark the correct answer"), grid, more);
   form.append(group);
-  const written = field("Written answer (only when there are no choices)", "textarea", q && !q.choices.length ? q.answer : "");
+  const written = field("Written answer (no choices). For several parts: a line starting with ? is the sub-question, its answer goes under it", "textarea", q && !q.choices.length ? q.answer : "");
   const explanation = field("Explanation", "textarea", q?.explanation ?? "");
   const years = field("Years, e.g. 2023, 2024", "input", (q?.years ?? []).join(", "));
   const image = field("Picture link", "input", q?.image ?? "");
