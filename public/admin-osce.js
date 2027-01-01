@@ -72,6 +72,53 @@
     note("Saved.");
     load();
   };
+  // استيراد JSON: ستيشن واحد، أو مصفوفة، أو {"stations": [...]}
+  const clean = (s) => String(s ?? "").trim();
+  function toStation(s, n) {
+    const station = {
+      subject: clean(s?.subject), type: clean(s?.type) || "History", level: Number(s?.level ?? 3), yield: clean(s?.yield) || "Medium",
+      title: clean(s?.title), about: clean(s?.about), task: clean(s?.task), explanation: clean(s?.explanation), hidden: s?.hidden === true,
+      checklist: Array.isArray(s?.checklist) ? s.checklist.map(clean).filter(Boolean) : [],
+      extra: Array.isArray(s?.extra) ? s.extra.map((x) => ({ q: clean(x?.q), a: clean(x?.a) })) : [],
+    };
+    const wrong = !Object.hasOwn(SUBJECTS, station.subject) ? "subject"
+      : !station.title ? "title"
+      : !Number.isInteger(station.level) || station.level < 1 || station.level > 5 ? "level"
+      : !["High", "Medium", "Low"].includes(station.yield) ? "yield"
+      : !station.checklist.length ? "checklist"
+      : (s.extra && !Array.isArray(s.extra)) || station.extra.some((x) => !x.q || !x.a) ? "extra" : "";
+    if (wrong) throw new Error(`Station ${n}: check "${wrong}".`);
+    return station;
+  }
+  $("osceImport").onclick = async () => {
+    const report = (text) => ($("osceReport").textContent = text);
+    const button = $("osceImport");
+    button.disabled = true;
+    try {
+      const texts = await Promise.all([...$("osceFiles").files].map((file) => file.text()));
+      if ($("osceJson").value.trim()) texts.push($("osceJson").value);
+      const raw = texts.flatMap((t) => { const j = JSON.parse(t); return j.stations ?? j; });
+      if (!raw.length) return report("Choose a file or paste JSON first.");
+      const all = raw.map((s, i) => toStation(s, i + 1));
+      // الستيشن الموجود (نفس المادة والعنوان) يتم تخطيه
+      const { data, error } = await db.from("osce_stations").select("subject,title");
+      if (error) throw error;
+      const id = (s) => JSON.stringify([s.subject, s.title.toLowerCase()]);
+      const seen = new Set(data.map(id));
+      const fresh = all.filter((s) => !seen.has(id(s)) && seen.add(id(s)));
+      if (fresh.length) {
+        const result = await db.from("osce_stations").insert(fresh);
+        if (result.error) throw result.error;
+      }
+      $("osceFiles").value = $("osceJson").value = "";
+      report("Added: " + fresh.length + ". Skipped: " + (all.length - fresh.length) + ".");
+      load();
+    } catch (error) {
+      report("Nothing imported. " + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
   $("osceCancel").onclick = () => { reset(); note(""); };
   filter.onchange = list;
   document.querySelector('[data-main="osceAdmin"]').addEventListener("click", load);
