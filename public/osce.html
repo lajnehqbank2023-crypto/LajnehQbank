@@ -45,19 +45,10 @@
 <script>
 (async () => {
   const SUBJECTS = { medicine: "Internal Medicine", pediatrics: "Pediatrics", surgery: "Surgery", obgyn: "Obstetrics and Gynecology" };
-  // أمثلة فقط: راجعها أو استبدلها بستيشنات اللجنة. كل id لازم يكون فريد وما يتغير
-  const STATIONS = [
-    { id: "med1", subject: "medicine", type: "History", level: 2, yield: "High", title: "Chest pain in a 55-year-old man",
-      about: "Take a focused history of chest pain.", checklist: ["Introduces self and takes consent", "Explores the pain (SOCRATES)", "Asks about associated symptoms", "Asks about cardiac risk factors", "Takes drug and allergy history", "Summarises and gives a differential"] },
-    { id: "ped1", subject: "pediatrics", type: "History", level: 2, yield: "High", title: "Fever in a 2-year-old child",
-      about: "Take a history of fever from a parent.", checklist: ["Introduces self and confirms the child’s age", "Asks about duration and pattern of fever", "Screens for danger signs", "Asks about feeding and urine output", "Asks about vaccinations and sick contacts", "Addresses parental concerns"] },
-    { id: "sur1", subject: "surgery", type: "Examination", level: 3, yield: "Medium", title: "Groin swelling",
-      about: "Examine an adult with a swelling in the groin.", checklist: ["Takes consent and ensures privacy", "Washes hands", "Examines the patient standing and lying", "Checks cough impulse and reducibility", "Examines the other side and scrotum", "Presents findings"] },
-    { id: "obg1", subject: "obgyn", type: "History", level: 3, yield: "High", title: "Bleeding in early pregnancy",
-      about: "Take a history from a woman with first-trimester bleeding.", checklist: ["Introduces self and takes consent", "Establishes last menstrual period and gestation", "Quantifies the bleeding", "Asks about pain, dizziness and fainting", "Takes obstetric history and asks blood group", "Considers ectopic pregnancy"] },
-  ];
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace("login.html");
+  const { data: STATIONS, error } = await db.from("osce_stations").select("*").eq("hidden", false).order("id");
+  if (error) return say("Couldn't load stations. Refresh to try again.");
   const key = new URLSearchParams(location.search).get("s");
   if (!Object.hasOwn(SUBJECTS, key)) {
     for (const [id, name] of Object.entries(SUBJECTS)) {
