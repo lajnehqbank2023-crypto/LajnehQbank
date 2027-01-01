@@ -587,37 +587,89 @@ footer.site-footer{margin:32px 0 0;padding:28px 20px 14px;text-align:center;line
   document.body.append(footer);
 })();
 
-// ---------- Push notifications (button on the student's courses page) ----------
+// ---------- Push notifications: bell in the top bar, plus a button on the dashboard ----------
 const VAPID_PUBLIC_KEY = "BMfpux3sfoFCZ5jzpU3THIxVbc5a3QIl7ymPzJ7TNrMl_1cIPc9o85O-eZ1vkm2aZhPbvv8KZZ5l2e7wP7ixV8g";
 (async () => {
-  if (!$("subjects") || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
   const { data: { session } } = await db.auth.getSession();
   if (!session) return;
-  await navigator.serviceWorker.register("sw.js");
-  const registration = await navigator.serviceWorker.ready;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const bell = Object.assign(el("button", "🔔"), { type: "button", className: "theme-toggle" });
+  document.querySelector("#auth")?.before(bell, " ");
+  const cta = $("subjects") && Object.assign(el("button", "🔔 فعّل الإشعارات"), { type: "button", className: "btn push-cta" });
+  if (cta) {
+    document.head.append(el("style", "body.in-course .push-cta{display:none}.push-cta{margin:0 0 16px}"));
+    const title = document.querySelector("main h1");
+    title ? title.after(cta) : $("subjects").before(cta);
+  }
+
+  let registration, enabled = false;
+  const show = () => {
+    const label = enabled ? "الإشعارات مفعّلة" : "فعّل الإشعارات";
+    bell.textContent = enabled ? "🔔 ✓" : "🔔";
+    bell.title = label;
+    bell.setAttribute("aria-label", label);
+    if (cta) cta.hidden = enabled;
+  };
   const save = async (subscription) => {
     const { endpoint, keys } = subscription.toJSON();
     const { error } = await db.rpc("save_push", { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
     return !error;
   };
-  const existing = await registration.pushManager.getSubscription();
-  if (existing && Notification.permission === "granted" && (await save(existing))) return;
-
-  const button = Object.assign(el("button", "🔔 فعّل الإشعارات"), { type: "button", className: "btn" });
-  button.style.cssText = "position:fixed;z-index:900;left:12px;bottom:calc(12px + env(safe-area-inset-bottom))";
-  button.onclick = async () => {
-    button.disabled = true;
+  const enable = async () => {
+    if (enabled) return alert("الإشعارات مفعّلة على هذا الجهاز.");
+    if (!supported) return alert("هذا المتصفح لا يدعم الإشعارات. على الآيفون: أضف التطبيق إلى الشاشة الرئيسية ثم افتحه من هناك.");
     try {
-      if ((await Notification.requestPermission()) !== "granted") throw new Error("denied");
+      // Ask first: iPhone only allows this straight from the tap
+      if ((await Notification.requestPermission()) !== "granted") return alert("الإشعارات غير مسموحة. اسمح بها من إعدادات المتصفح أو الهاتف.");
+      registration ??= (await navigator.serviceWorker.register("sw.js"), await navigator.serviceWorker.ready);
       const raw = atob(VAPID_PUBLIC_KEY.replace(/-/g, "+").replace(/_/g, "/"));
       const subscription = (await registration.pushManager.getSubscription()) ??
         (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) }));
       if (!(await save(subscription))) throw new Error("not saved");
-      button.remove();
+      enabled = true;
+      show();
     } catch {
-      button.disabled = false;
-      button.textContent = "تعذّر التفعيل، تأكد من السماح بالإشعارات";
+      alert("تعذّر تفعيل الإشعارات. حاول مرة أخرى.");
     }
   };
-  document.body.append(button);
+  bell.onclick = enable;
+  if (cta) cta.onclick = enable;
+  show();
+
+  if (!supported) return;
+  await navigator.serviceWorker.register("sw.js");
+  registration = await navigator.serviceWorker.ready;
+  const existing = await registration.pushManager.getSubscription();
+  enabled = !!existing && Notification.permission === "granted" && (await save(existing));
+  show();
+})();
+
+// ---------- "Install the app" message: on each new visit until the app is installed ----------
+(() => {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (installed) return;
+  if (!document.querySelector('link[rel="manifest"]')) document.head.append(Object.assign(document.createElement("link"), { rel: "manifest", href: "manifest.json" }));
+  // Closed once = stays closed until the next visit (a new tab or opening the site again)
+  const closed = () => { try { return sessionStorage.getItem("lajneh-install-closed") === "1"; } catch { return false; } };
+  let box;
+  const show = (text, install) => {
+    if (box || closed()) return;
+    box = Object.assign(el("div", ""), { dir: "rtl" });
+    box.style.cssText = "position:fixed;z-index:1000;left:12px;right:12px;max-width:520px;margin-inline:auto;bottom:calc(12px + env(safe-area-inset-bottom));padding:14px 16px;border-radius:14px;background:#081b2b;color:#fff;border:1px solid #ffffff40;box-shadow:0 8px 30px #0006;line-height:1.7";
+    const button = (label, onclick) => {
+      const b = Object.assign(el("button", label), { type: "button", onclick });
+      b.style.cssText = "margin-top:8px;margin-inline-end:8px;padding:6px 18px;border:0;border-radius:8px;background:#fff;color:#081b2b;font:inherit;cursor:pointer";
+      return b;
+    };
+    const close = () => { box.remove(); try { sessionStorage.setItem("lajneh-install-closed", "1"); } catch {} };
+    box.append(el("div", text), ...(install ? [button("تثبيت", () => { close(); install(); })] : []), button(install ? "لاحقاً" : "حسناً", close));
+    document.body.append(box);
+  };
+  if (ios) show("لتثبيت التطبيق: افتح الموقع في Safari، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».");
+  addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    show("ثبّت تطبيق Lajneh على جهازك للوصول إليه بسرعة.", () => event.prompt());
+  });
+  addEventListener("appinstalled", () => box?.remove());
 })();
