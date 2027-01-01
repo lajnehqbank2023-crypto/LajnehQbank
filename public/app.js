@@ -586,3 +586,38 @@ footer.site-footer{margin:32px 0 0;padding:28px 20px 14px;text-align:center;line
   document.head.append(style);
   document.body.append(footer);
 })();
+
+// ---------- Push notifications (button on the student's courses page) ----------
+const VAPID_PUBLIC_KEY = "BMfpux3sfoFCZ5jzpU3THIxVbc5a3QIl7ymPzJ7TNrMl_1cIPc9o85O-eZ1vkm2aZhPbvv8KZZ5l2e7wP7ixV8g";
+(async () => {
+  if (!$("subjects") || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return;
+  await navigator.serviceWorker.register("sw.js");
+  const registration = await navigator.serviceWorker.ready;
+  const save = async (subscription) => {
+    const { endpoint, keys } = subscription.toJSON();
+    const { error } = await db.rpc("save_push", { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
+    return !error;
+  };
+  const existing = await registration.pushManager.getSubscription();
+  if (existing && Notification.permission === "granted" && (await save(existing))) return;
+
+  const button = Object.assign(el("button", "🔔 فعّل الإشعارات"), { type: "button", className: "btn" });
+  button.style.cssText = "position:fixed;z-index:900;left:12px;bottom:calc(12px + env(safe-area-inset-bottom))";
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("denied");
+      const raw = atob(VAPID_PUBLIC_KEY.replace(/-/g, "+").replace(/_/g, "/"));
+      const subscription = (await registration.pushManager.getSubscription()) ??
+        (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) }));
+      if (!(await save(subscription))) throw new Error("not saved");
+      button.remove();
+    } catch {
+      button.disabled = false;
+      button.textContent = "تعذّر التفعيل، تأكد من السماح بالإشعارات";
+    }
+  };
+  document.body.append(button);
+})();
