@@ -87,13 +87,47 @@ function draw() {
   $("count").textContent = found.length + " questions";
   $("pageNo").textContent = "Page " + (page + 1) + " of " + pages;
   $("prev").disabled = !page; $("next").disabled = page >= pages - 1;
-  $("rows").replaceChildren(...found.slice(page * 50, page * 50 + 50).map((q) => {
-    if (!boxes.has(q)) boxes.set(q, card(q));
-    return boxes.get(q);
+  // One compact line per question, under its lecture's heading
+  if (status !== "dup") found.sort((a, b) => (a.topic || "General").localeCompare(b.topic || "General"));
+  let heading;
+  $("rows").replaceChildren(...found.slice(page * 50, page * 50 + 50).flatMap((q, i) => {
+    const out = [], lecture = q.topic || "General";
+    if (status !== "dup" && lecture !== heading) {
+      heading = lecture;
+      out.push(node("h3", "qgroup", lecture + " (" + found.filter((x) => (x.topic || "General") === lecture).length + ")"));
+    }
+    out.push(questionRow(q, page * 50 + i + 1));
+    return out;
   }));
   $("open").href = "subjects.html?s=" + course();
 }
 
+const openRows = new Set();
+document.head.append(el("style", `
+.qgroup{margin:20px 0 6px}
+.qrow{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--panel)}
+.qrow summary{display:grid;grid-template-columns:2.5rem minmax(0,1fr) 6rem 8rem;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.qrow summary span:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.qrow[open] summary{border-bottom:1px solid var(--line)}
+.qrow .qcard{margin:0;border:0}
+@media(max-width:600px){.qrow summary{grid-template-columns:2rem minmax(0,1fr) auto}.qrow summary span:nth-child(3){display:none}}`));
+function questionRow(q, number) {
+  const row = node("details", "qrow"), line = el("summary", "");
+  const exam = EXAMS.find(([v]) => v && v === q.exam)?.[1] ?? "-";
+  line.append(el("span", number), node("span", "", q.question), el("span", exam), el("span", hiddenFromStudents(q) ? "Hidden" : "Visible"));
+  row.append(line);
+  const fill = () => {
+    if (!boxes.has(q)) boxes.set(q, card(q));
+    row.append(boxes.get(q));
+  };
+  if (openRows.has(q.id)) { row.open = true; fill(); }
+  row.ontoggle = () => {
+    if (!row.open) return openRows.delete(q.id);
+    openRows.add(q.id);
+    fill();
+  };
+  return row;
+}
 const node = (tag, cls, text = "") => Object.assign(el(tag, text), { className: cls, dir: "auto" });
 const letter = (i) => String.fromCharCode(65 + i);
 async function remove(q) {
