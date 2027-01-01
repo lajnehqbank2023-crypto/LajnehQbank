@@ -3,44 +3,165 @@
 <title>Lajneh | OSCE</title><link rel="icon" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
 <style>
-.osce-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
-.osce-list a{display:block;padding:22px;background:var(--panel);border:1px solid var(--line);border-inline-start:4px solid var(--cyan);border-radius:12px;color:var(--ink);text-decoration:none}
-.osce-list a:hover,.osce-list a:focus-visible{border-color:var(--cyan)}
-.osce-list strong{display:block;font-size:1.1rem}
-.osce-list small{color:var(--muted)}
+[hidden]{display:none!important}
+.os-wrap{display:flex;flex-wrap:wrap-reverse;gap:18px;align-items:flex-start}
+.os-main{flex:999 1 420px;min-width:0}
+.os-queue{flex:1 1 230px;position:sticky;top:12px;padding:16px;border-radius:16px;background:#062a40;color:#fff}
+.os-queue li{margin:6px 0}
+.os-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.os-bar input,.os-bar select,.os-bar button,.os-queue input,.os-card button,.os-ghost{font:inherit;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.os-bar input{flex:1 1 220px;cursor:text}
+.os-queue input{width:4.5em}
+.os-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.os-card{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:20px;border:1px solid var(--line);background:var(--panel)}
+.os-card h3,.os-card p{margin:0}
+.os-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.os-yield{padding:2px 10px;border:1px solid #d99a2b;border-radius:999px;color:#d99a2b}
+.os-foot{margin-top:auto;justify-content:space-between}
+.os-card .os-add{background:#062a40;color:#fff}
+.os-run{max-width:720px}
+.os-run label{display:block;margin:8px 0}
+.os-time{font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 </head><body class="student">
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a><a href="login.html" id="auth">Login</a></span></nav>
 <div class="app"><aside aria-label="Main navigation">
 <a href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a class="on" href="osce.html">OSCE</a><a href="profile.html">Profile</a></aside>
-<main><h1 id="title">OSCE</h1><p id="msg" role="status">Choose a subject.</p><div id="osce" class="osce-list"></div></main></div>
+<main><h1 id="title">OSCE</h1><p id="msg" role="status">Choose a subject.</p>
+<div id="osce" class="os-grid"></div>
+<div id="board" class="os-wrap" hidden>
+ <section class="os-main">
+  <div class="os-bar"><input id="q" type="search" placeholder="Search by topic..." aria-label="Search by topic"><button id="random" type="button">Add random</button><button id="details" type="button">Hide details</button></div>
+  <div class="os-bar"><select id="status" aria-label="Status"><option value="">Status</option><option value="done">Attempted</option><option value="new">Not attempted</option></select><select id="level" aria-label="Complexity"><option value="">Complexity</option></select><select id="type" aria-label="Station type"><option value="">Station type</option></select><select id="yield" aria-label="Yield"><option value="">Yield</option><option>High</option><option>Medium</option><option>Low</option></select><button id="onlySaved" type="button" aria-pressed="false">Saved only</button></div>
+  <p id="count"></p><div id="cards" class="os-grid"></div>
+ </section>
+ <aside class="os-queue" aria-label="Station queue"><h2>Station queue</h2><ol id="queue"></ol><p id="empty">Use “Add to queue” or “Add random”.</p>
+  <p><label>Reading (min) <input id="read" type="number" min="0" value="2"></label></p><p><label>Station (min) <input id="length" type="number" min="1" value="8"></label></p>
+  <button id="start" class="btn" type="button" disabled>Start practice</button></aside>
+</div>
+<div id="run" class="box os-run" hidden></div>
+</main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=22"></script>
 <script>
-// أضف المحطات هنا بهذا الشكل: ["اسم المحطة", "رابط الملف أو الفيديو"]
-const OSCE = {
-  medicine:   { name: "Internal Medicine", stations: [] },
-  pediatrics: { name: "Pediatrics", stations: [] },
-  surgery:    { name: "Surgery", stations: [] },
-  obgyn:      { name: "Obstetrics and Gynecology", stations: [] },
-};
 (async () => {
+  const SUBJECTS = { medicine: "Internal Medicine", pediatrics: "Pediatrics", surgery: "Surgery", obgyn: "Obstetrics and Gynecology" };
+  // أمثلة فقط: راجعها أو استبدلها بستيشنات اللجنة. كل id لازم يكون فريد وما يتغير
+  const STATIONS = [
+    { id: "med1", subject: "medicine", type: "History", level: 2, yield: "High", title: "Chest pain in a 55-year-old man",
+      about: "Take a focused history of chest pain.", checklist: ["Introduces self and takes consent", "Explores the pain (SOCRATES)", "Asks about associated symptoms", "Asks about cardiac risk factors", "Takes drug and allergy history", "Summarises and gives a differential"] },
+    { id: "ped1", subject: "pediatrics", type: "History", level: 2, yield: "High", title: "Fever in a 2-year-old child",
+      about: "Take a history of fever from a parent.", checklist: ["Introduces self and confirms the child’s age", "Asks about duration and pattern of fever", "Screens for danger signs", "Asks about feeding and urine output", "Asks about vaccinations and sick contacts", "Addresses parental concerns"] },
+    { id: "sur1", subject: "surgery", type: "Examination", level: 3, yield: "Medium", title: "Groin swelling",
+      about: "Examine an adult with a swelling in the groin.", checklist: ["Takes consent and ensures privacy", "Washes hands", "Examines the patient standing and lying", "Checks cough impulse and reducibility", "Examines the other side and scrotum", "Presents findings"] },
+    { id: "obg1", subject: "obgyn", type: "History", level: 3, yield: "High", title: "Bleeding in early pregnancy",
+      about: "Take a history from a woman with first-trimester bleeding.", checklist: ["Introduces self and takes consent", "Establishes last menstrual period and gestation", "Quantifies the bleeding", "Asks about pain, dizziness and fainting", "Takes obstetric history and asks blood group", "Considers ectopic pregnancy"] },
+  ];
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace("login.html");
-  const link = (href, title, note) => {
-    const a = Object.assign(el("a", ""), { href });
-    a.append(el("strong", title), el("small", note));
-    return a;
-  };
   const key = new URLSearchParams(location.search).get("s");
-  if (!Object.hasOwn(OSCE, key)) {
-    for (const [id, { name, stations }] of Object.entries(OSCE))
-      $("osce").append(link("osce.html?s=" + id, name, stations.length ? "Stations: " + stations.length : "Coming soon"));
+  if (!Object.hasOwn(SUBJECTS, key)) {
+    for (const [id, name] of Object.entries(SUBJECTS)) {
+      const a = Object.assign(el("a", ""), { href: "osce.html?s=" + id, className: "os-card" });
+      a.append(el("h3", name), el("span", "Stations: " + STATIONS.filter((x) => x.subject === id).length));
+      $("osce").append(a);
+    }
     return;
   }
-  const { name, stations } = OSCE[key];
-  $("title").textContent = name + " OSCE";
-  say(stations.length ? "Choose a station." : "No stations yet. They will appear here soon.");
-  $("osce").before(Object.assign(el("a", "Back to all OSCE subjects"), { href: "osce.html", className: "btn" }));
-  $("osce").append(...stations.map(([title, href]) => link(href, title, "Open station")));
+  // التقدم والمحفوظات تنحفظ على هذا الجهاز فقط
+  const store = "lajneh-osce-" + session.user.id;
+  let data = { scores: {}, marked: [] };
+  try { data = JSON.parse(localStorage.getItem(store)) || data; } catch {}
+  const keep = () => { try { localStorage.setItem(store, JSON.stringify(data)); } catch {} };
+  const list = STATIONS.filter((x) => x.subject === key), queue = [];
+  let details = true, onlySaved = false;
+  const button = (text, onclick, cls = "") => Object.assign(el("button", text), { type: "button", onclick, className: cls });
+  const row = (cls, ...kids) => { const d = Object.assign(el("div", ""), { className: cls }); d.append(...kids); return d; };
+  $("title").textContent = SUBJECTS[key] + " (OSCE)";
+  say("");
+  $("title").after(Object.assign(el("a", "All OSCE subjects"), { href: "osce.html", className: "os-ghost" }));
+  $("osce").hidden = true;
+  $("board").hidden = false;
+  $("level").append(...[1, 2, 3, 4, 5].map((n) => new Option("Level " + n, n)));
+  $("type").append(...[...new Set(list.map((x) => x.type))].map((t) => new Option(t)));
+
+  const add = (x) => { if (!queue.includes(x)) queue.push(x); draw(); };
+  function draw() {
+    const text = $("q").value.trim().toLowerCase(), st = $("status").value;
+    const found = list.filter((x) => x.title.toLowerCase().includes(text)
+      && (!st || (st === "done") === (x.id in data.scores))
+      && (!$("level").value || x.level === Number($("level").value))
+      && (!$("type").value || x.type === $("type").value)
+      && (!$("yield").value || x.yield === $("yield").value)
+      && (!onlySaved || data.marked.includes(x.id)));
+    $("count").textContent = found.length ? "Stations: " + found.length : "No stations match.";
+    $("cards").replaceChildren(...found.map((x) => {
+      const on = data.marked.includes(x.id), done = x.id in data.scores;
+      const mark = button(on ? "★ Saved" : "☆ Save", () => {
+        data.marked = on ? data.marked.filter((i) => i !== x.id) : [...data.marked, x.id];
+        keep(); draw();
+      });
+      const about = el("p", x.about);
+      about.hidden = !details;
+      const status = el("span", done ? "✓ Attempted · " + data.scores[x.id] + "%" : "Not attempted");
+      status.style.color = done ? "#16a34a" : "#dc2626";
+      const plus = button(queue.includes(x) ? "✓ In queue" : "+ Add to queue", () => add(x), "os-add");
+      return row("os-card",
+        row("os-row", el("span", x.type), el("span", "●".repeat(x.level) + "○".repeat(5 - x.level)), Object.assign(el("span", x.yield + " yield"), { className: "os-yield" }), mark),
+        el("h3", x.title), about, row("os-row os-foot", status, plus));
+    }));
+    $("queue").replaceChildren(...queue.map((x, i) => {
+      const li = el("li", x.title + " ");
+      li.append(button("✕", () => { queue.splice(i, 1); draw(); }));
+      return li;
+    }));
+    $("empty").hidden = queue.length > 0;
+    $("start").disabled = !queue.length;
+  }
+
+  let timer;
+  const countdown = (node, minutes, end) => {
+    clearInterval(timer);
+    const until = Date.now() + minutes * 60000;
+    const tick = () => {
+      const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+      node.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      if (!left) { clearInterval(timer); end(); }
+    };
+    timer = setInterval(tick, 500);
+    tick();
+  };
+  const leave = () => { clearInterval(timer); $("run").hidden = true; $("board").hidden = false; draw(); };
+  function practise() {
+    const x = queue[0];
+    if (!x) return leave();
+    $("board").hidden = true;
+    $("run").hidden = false;
+    const clock = Object.assign(el("div", ""), { className: "os-time" });
+    const head = (phase) => [el("p", phase), clock, el("h2", x.title), el("p", x.about)];
+    const station = () => {
+      const boxes = x.checklist.map((item) => {
+        const label = el("label", ""), box = Object.assign(el("input", ""), { type: "checkbox" });
+        label.append(box, " " + item);
+        return label;
+      });
+      const finish = button("Finish station", () => {
+        clearInterval(timer);
+        data.scores[x.id] = Math.round((100 * boxes.filter((l) => l.firstChild.checked).length) / boxes.length);
+        keep(); queue.shift(); practise();
+      }, "btn");
+      $("run").replaceChildren(...head("Station time"), ...boxes, finish, " ", button("Leave", leave, "os-ghost"));
+      countdown(clock, Number($("length").value) || 8, () => say("Time is up. Mark the checklist and finish."));
+    };
+    say("");
+    $("run").replaceChildren(...head("Reading time"), button("Start station", station, "btn"), " ", button("Leave", leave, "os-ghost"));
+    countdown(clock, Math.max(0, Number($("read").value) || 0), station);
+  }
+
+  for (const id of ["q", "status", "level", "type", "yield"]) $(id).oninput = draw;
+  $("random").onclick = () => { const rest = list.filter((x) => !queue.includes(x)); if (rest.length) add(rest[Math.floor(Math.random() * rest.length)]); };
+  $("details").onclick = () => { details = !details; $("details").textContent = details ? "Hide details" : "Show details"; draw(); };
+  $("onlySaved").onclick = () => { onlySaved = !onlySaved; $("onlySaved").setAttribute("aria-pressed", onlySaved); $("onlySaved").textContent = onlySaved ? "★ Saved only" : "Saved only"; draw(); };
+  $("start").onclick = practise;
+  draw();
 })();
 </script></body></html>
