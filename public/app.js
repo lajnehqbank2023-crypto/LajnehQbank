@@ -452,20 +452,30 @@ async function showQuestions(subject) {
   const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
   const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
   const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
-  // **bold** without innerHTML
-  const rich = (tag, cls, text) => make(tag, cls, ...text.split("**").map((t, i) => (i % 2 ? el("b", t) : t)));
+  // **bold** and ==highlight== without innerHTML
+  const rich = (tag, cls, text) => make(tag, cls, ...text.split(/(\*\*.+?\*\*|==.+?==)/).map((t) => (/^\*\*.+\*\*$/.test(t) ? el("b", t.slice(2, -2)) : /^==.+==$/.test(t) ? el("mark", t.slice(2, -2)) : t)));
   // Lines that start with one of these emojis open a coloured section
   const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
+  if (!document.getElementById("xstyle")) document.head.append(Object.assign(el("style", `
+.xsec.warn{border:3px solid #dc2626!important;background:rgba(220,38,38,.12)!important;border-radius:10px;padding:10px 14px;width:100%;box-sizing:border-box}
+.xbody mark{background:#fde68a;color:#1b1b1b;border-radius:3px;padding:0 3px}
+.xbody .xref{font-size:.75rem;opacity:.55;margin-top:-6px}`), { id: "xstyle" }));
   function explain(q) {
     if (!q.explanation) return [];
     const body = make("div", "xbody");
     let section = body;
     for (const line of q.explanation.split("\n").filter((l) => l.trim())) {
+      const picLine = line.trim().match(/^\[pic:(https:\/\/[^\]\s]+)\]$/);
+      if (picLine) {
+        section.append(Object.assign(el("img", ""), { src: picLine[1], alt: "Illustration", loading: "lazy", style: "display:block;max-width:100%;height:auto;margin:10px 0;border-radius:8px" }));
+        continue;
+      }
+      if (/^\[img:\d+/.test(line.trim())) continue; // not uploaded yet
       const kind = KINDS[Array.from(line.trim())[0]];
       if (kind) {
         section = make("section", "xsec " + kind, rich("h4", "", line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")));
         body.append(section);
-      } else section.append(rich("p", "", line));
+      } else section.append(rich("p", line.trim().startsWith("↳") ? "xref" : "", line));
     }
     const box = make("details", "xbox", el("summary", "Explanation"), body);
     box.open = true;
