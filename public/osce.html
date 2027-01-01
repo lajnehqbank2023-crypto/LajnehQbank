@@ -122,30 +122,65 @@
     tick();
   };
   const leave = () => { clearInterval(timer); $("run").hidden = true; $("board").hidden = false; draw(); };
+  // السؤال ← أخذ القصة ← الأسئلة التي سألها ← أسئلة إضافية ← التقييم والشرح
   function practise() {
     const x = queue[0];
     if (!x) return leave();
     $("board").hidden = true;
     $("run").hidden = false;
+    const extra = x.extra ?? [];
     const clock = Object.assign(el("div", ""), { className: "os-time" });
-    const head = (phase) => [el("p", phase), clock, el("h2", x.title), el("p", x.about)];
-    const station = () => {
-      const boxes = x.checklist.map((item) => {
-        const label = el("label", ""), box = Object.assign(el("input", ""), { type: "checkbox" });
-        label.append(box, " " + item);
-        return label;
-      });
-      const finish = button("Finish station", () => {
-        clearInterval(timer);
-        data.scores[x.id] = Math.round((100 * boxes.filter((l) => l.firstChild.checked).length) / boxes.length);
-        keep(); queue.shift(); practise();
-      }, "btn");
-      $("run").replaceChildren(...head("Station time"), ...boxes, finish, " ", button("Leave", leave, "os-ghost"));
-      countdown(clock, Number($("length").value) || 8, () => say("Time is up. Mark the checklist and finish."));
+    const text = (tag, value) => Object.assign(el(tag, value), { dir: "auto", style: "white-space:pre-line" });
+    const check = (label) => {
+      const wrap = el("label", ""), box = Object.assign(el("input", ""), { type: "checkbox" });
+      wrap.append(box, " " + label);
+      return { wrap, box };
     };
-    say("");
-    $("run").replaceChildren(...head("Reading time"), button("Start station", station, "btn"), " ", button("Leave", leave, "os-ghost"));
-    countdown(clock, Math.max(0, Number($("read").value) || 0), station);
+    const screen = (...nodes) => { say(""); $("run").replaceChildren(...nodes); $("run").scrollIntoView(); };
+    const quit = () => button("Leave", leave, "os-ghost");
+    const boxes = x.checklist.map(check);
+    const inputs = extra.map(() => Object.assign(el("textarea", ""), { rows: 3, dir: "auto", style: "width:100%" }));
+
+    const read = () => {
+      screen(el("p", "Read the question"), clock, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
+      countdown(clock, Math.max(0, Number($("read").value) || 0), history);
+    };
+    const history = () => {
+      screen(clock, text("h2", x.task || "Take a history from the patient."), text("p", x.about), button("Next", asked, "btn"), " ", quit());
+      countdown(clock, Number($("length").value) || 8, asked);
+    };
+    const asked = () => {
+      clearInterval(timer);
+      screen(el("h2", "Which of these did you ask?"), ...boxes.map((b) => b.wrap),
+        button(extra.length ? "Next" : "Finish", extra.length ? questions : result, "btn"), " ", quit());
+    };
+    const questions = () => screen(el("h2", "Additional questions"),
+      ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), inputs[i]]),
+      button("Back", asked, "os-ghost"), " ", button("Finish", result, "btn"), " ", quit());
+    const result = () => {
+      const marks = extra.map(() => check("My answer was correct"));
+      const score = el("div", ""), detail = el("p", "");
+      score.className = "os-time";
+      const grade = () => {
+        const did = boxes.filter((b) => b.box.checked).length, right = marks.filter((m) => m.box.checked).length;
+        const percent = Math.round((100 * (did + right)) / (boxes.length + extra.length));
+        score.textContent = percent + "%";
+        detail.textContent = "History: " + did + " of " + boxes.length + (extra.length ? " | Additional questions: " + right + " of " + extra.length : "");
+        data.scores[x.id] = percent;
+        keep();
+      };
+      marks.forEach((m) => (m.box.onchange = grade));
+      grade();
+      queue.shift();
+      screen(el("h2", "Your result"), score, detail,
+        el("h3", "History questions"),
+        ...x.checklist.map((item, i) => text("p", (boxes[i].box.checked ? "✅ " : "❌ Missed: ") + item)),
+        ...(extra.length ? [el("h3", "Additional questions"), el("p", "Compare your answers, then tick the correct ones.")] : []),
+        ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), text("p", "Your answer: " + (inputs[i].value.trim() || "No answer")), text("p", "Model answer: " + e.a), marks[i].wrap]),
+        ...(x.explanation ? [el("h3", "Case explanation"), text("p", x.explanation)] : []),
+        button(queue.length ? "Next station" : "Back to stations", practise, "btn"));
+    };
+    read();
   }
 
   for (const id of ["q", "status", "level", "type", "yield"]) $(id).oninput = draw;
