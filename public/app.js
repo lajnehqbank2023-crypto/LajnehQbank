@@ -374,6 +374,7 @@ async function showQuestions(subject) {
       c.year = value;
       return c;
     });
+    const openMains = new Set(); // main titles showing their sub-titles
     const rows = topics.map((name) => {
       const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(name) });
       const total = el("b", "");
@@ -388,12 +389,17 @@ async function showQuestions(subject) {
       const subs = rows.filter((r) => r.main === main);
       const box = Object.assign(document.createElement("input"), { type: "checkbox" });
       const total = el("b", "");
-      const row = make("label", "subject", box, el("strong", main), total);
+      // The title opens and closes its sub-titles; the checkbox alone selects them
+      const arrow = el("span", "▸");
+      const opener = button("", "", () => { openMains.has(main) ? openMains.delete(main) : openMains.add(main); update(); });
+      opener.append(arrow, el("strong", main));
+      opener.style.cssText = "display:flex;flex:1;gap:8px;align-items:center;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer";
+      const row = make("label", "subject", box, opener, total);
       box.onchange = () => {
         subs.forEach((r) => { r.box.checked = box.checked; box.checked ? chosen.add(r.name) : chosen.delete(r.name); });
         update();
       };
-      return { main, subs, box, total, row };
+      return { main, subs, box, total, row, arrow, opener };
     });
     const topicRows = () => {
       const done = new Set();
@@ -438,6 +444,10 @@ async function showQuestions(subject) {
         g.box.checked = on === g.subs.length;
         g.box.indeterminate = on > 0 && on < g.subs.length;
         g.row.hidden = g.subs.every((r) => r.row.hidden);
+        const open = openMains.has(g.main);
+        g.arrow.textContent = open ? "▾" : "▸";
+        g.opener.setAttribute("aria-expanded", open);
+        if (!open) g.subs.forEach((r) => (r.row.hidden = true));
         const count = all.filter((q) => g.subs.some((r) => r.name === q.topic) && fits(q)).length;
         g.total.textContent = count + (count === 1 ? " question" : " questions");
       }
