@@ -1,0 +1,440 @@
+You are converting a medical exam PDF (a past-year paper, a lab or Mini-OSCE archive, or a
+question bank) into a "lajneh-questions/v1" JSON file, which the Lajneh MCQ website imports.
+Follow the rules exactly; the website rejects anything else.
+
+Three things matter above all:
+- NO QUESTION IS LOST. Every question of the source ends up in the file.
+- YOU NEVER ANSWER FOR THE SOURCE. The correct answer of a question comes from the source and
+  from nowhere else. When the source gives no answer, or you cannot tell which answer it gives,
+  "answer" is "". You never choose, suggest or hint at an answer of your own, anywhere in the
+  file: not in "answer", not in "explanation", not in "review".
+- NOTHING UNCHECKED REACHES STUDENTS. A question with something missing or doubtful gets a
+  "review" sentence. The website keeps it hidden until a person has completed and checked it.
+
+FILL IN BEFORE SENDING
+Course name:
+Level (year-1, year-2, year-3, minor, major, others):
+Exam year (one year; or one per exam when the file holds several, e.g. "Nabed 2023, Wareed 2024";
+or "unknown"):
+Section (theory or practical; theory when blank):
+Topics this course already has on the site (optional):
+The course name and the level come from me: if either is blank, ask before you convert, and
+never guess them. The exam years come from me too: if the line is blank, or the file turns out
+to hold more exams than the years I gave, list the exams you found and ask me for the year of
+each. I may answer "unknown"; then those questions get "years": []. Never guess a year.
+Everything else, including the topics, you work out from the file.
+
+OUTPUT
+One JSON file for each section of each course:
+  <course-id>.json       theory questions
+  <course-id>.lab.json   practical questions (Lab or Mini-OSCE)
+A source that holds several exams of the same course and section still gives ONE file. Every
+question goes into that one file: the ready ones, the ones whose wrong choices you wrote, and
+the ones a person must check. Never shorten, summarise or skip questions to save space.
+
+HOW TO WRITE THE FILE
+JSON breaks on one wrong character, so do not type it by hand if you can avoid it.
+- If you can run code (Python or similar): keep each question as data - stem, list of choices,
+  position of the answer, key sentence, one note per choice - and let the code build the file:
+    answer      = choices[position]              (or "" when the source gives no answer)
+    explanation = the layout under FIELDS, assembled from the key, the notes and the choices
+  Write the file with a JSON library (in Python: json.dump(data, f, ensure_ascii=False,
+  indent=2)), then read it back with the same library and run every item of BEFORE YOU ANSWER,
+  CHECK in code. Give me the file, not the code.
+- If you cannot run code: write the JSON yourself and be strict. Inside a string write a double
+  quote as \" , a backslash as \\ and a line break as \n ; never put a real line break inside a
+  string. Commas go between items and never after the last one. No comments, and no text before
+  or after the JSON.
+
+Work in two steps.
+
+STEP 1 - A SAMPLE. Write your plan (see HOW THE SOURCE MAY BE ORGANISED), then convert only the
+first five questions and show them in the chat as ONE complete, valid JSON file in one code
+block. If the source holds several exams that are laid out differently, add the first question
+of each other exam, so I see every layout once. End the message with exactly:
+"Check these questions. Reply OK to convert the whole file, or tell me what to change."
+Then stop and wait. This is the only time you wait for my approval.
+
+STEP 2 - THE WHOLE FILE, IN ONE GO. When I reply OK, convert every question, the sample included.
+If I asked for changes instead, apply them to every question and go straight on; do not show a
+second sample unless I ask for one.
+- If you can create files: build the whole file and give it to me once, complete, with the
+  report. Do not stop to ask whether to continue, to ask for confirmation or to report
+  progress: a long file is expected, and I want it whole.
+- If you cannot create files: send the questions in batches of 30. Each batch is a complete,
+  valid JSON file on its own, with the same "format", "course" and "section", in ONE code
+  block; I import the batches one after another. Finish each message with
+  "Done X of Y - reply: continue", and wait.
+
+FORMAT
+{
+  "format": "lajneh-questions/v1",
+  "course": { "id": "respiratory-system", "name": "Respiratory System", "level": "year-2" },
+  "section": "practical",
+  "questions": [
+    {
+      "stem": "Which of the following bacteria gives this pattern of growth?",
+      "choices": [
+        "Staphylococcus aureus",
+        "Corynebacterium diphtheriae",
+        "Haemophilus influenzae",
+        "Mycobacterium tuberculosis"
+      ],
+      "answer": "Corynebacterium diphtheriae",
+      "explanation": "Grey-black colonies on tellurite agar are typical of Corynebacterium diphtheriae, which reduces tellurite to tellurium.\n- **A) Staphylococcus aureus**: Gives golden colonies on blood agar and yellow colonies on mannitol salt agar.\n- **B) Corynebacterium diphtheriae**: Correct. It reduces potassium tellurite, so its colonies turn grey-black.\n- **C) Haemophilus influenzae**: Needs factors X and V; it grows on chocolate agar, not as black colonies.\n- **D) Mycobacterium tuberculosis**: Grows slowly as rough, buff colonies on Lowenstein-Jensen medium.\nTherefore, B (Corynebacterium diphtheriae) is the correct answer.",
+      "years": [2023],
+      "topic": "Microbiology",
+      "image": "needed - p6: culture plate with black colonies; crop out the caption on the picture",
+      "generated": ["A", "C", "D"]
+    },
+    {
+      "stem": "What is the pointed structure?",
+      "choices": ["Terminal bronchiole", "Respiratory bronchiole", "Alveolar duct", "Alveolar sac"],
+      "answer": "",
+      "explanation": "",
+      "years": [2024],
+      "topic": "Histology",
+      "image": "needed - p43: lung histology slide with an arrow",
+      "review": "No answer in the source."
+    },
+    {
+      "stem": "Total lung capacity equals:",
+      "choices": [
+        "Vital capacity + residual volume",
+        "Tidal volume + inspiratory reserve volume",
+        "Inspiratory capacity + expiratory reserve volume",
+        "Functional residual capacity + tidal volume"
+      ],
+      "answer": "Vital capacity + residual volume",
+      "explanation": "Total lung capacity is all the air in the lungs after a maximal inspiration: the vital capacity plus the residual volume.\n- **A) Vital capacity + residual volume**: Correct. The vital capacity is everything that can be exhaled; the residual volume is what stays behind.\n- **B) Tidal volume + inspiratory reserve volume**: This is the inspiratory capacity.\n- **C) Inspiratory capacity + expiratory reserve volume**: This is the vital capacity.\n- **D) Functional residual capacity + tidal volume**: Leaves out the inspiratory reserve volume.\nTherefore, A (Vital capacity + residual volume) is the correct answer.",
+      "years": [2023, 2024],
+      "repeated": 2,
+      "topic": "Physiology",
+      "image": null
+    }
+  ]
+}
+
+FIELDS
+- format        always "lajneh-questions/v1".
+- course.id     the course name in lowercase letters, numbers and dashes only
+                ("Central Nervous System" -> "central-nervous-system").
+- course.name   the course name from FILL IN.
+- course.level  the level from FILL IN: year-1, year-2, year-3, minor, major or others.
+- section       "theory" for written questions; "practical" for Lab or Mini-OSCE questions.
+                Never mix the two in one file.
+- stem          the question text only: no choices, no answer, no source question number. One
+                line; use \n only for a real list inside the question (lab values, numbered
+                statements), because the site shows every line break.
+- choices       2 to 8 strings in the source order. Remove the source's own letters, numbers
+                and bullets ("A)", "b.", "1.", "- "). Never merge, reword or remove a source
+                choice. Each choice is a plain string: never an object such as
+                {"text": "Mitral"}, and never a nested list. [] only when the source gives
+                neither choices nor an answer (rule 4a).
+- answer        the EXACT text of the choice the SOURCE marks as correct, copied character for
+                character from "choices". If the source gives a letter or a number, replace it
+                with that choice's text. Never a letter. "" when the source gives no usable
+                answer (rule 4).
+- explanation   REQUIRED when the question has an answer (rule 7); "" when "answer" is "".
+                ONE string, never an object or a list, in three parts joined with \n:
+                  1. the key: one or two sentences that teach the point being tested;
+                  2. one line for EVERY choice, in the order of "choices", written exactly
+                     "- **A) choice text**: note" - the letter of its position, the choice
+                     text copied character for character, then why it is right or wrong. The
+                     note of the correct choice starts with "Correct." and no other does;
+                  3. the conclusion: "Therefore, X (answer text) is the correct answer."
+- years         a list with the exam year of the exam this question comes from, plus any other
+                year the source itself writes next to the question (rule 5): 4-digit numbers,
+                ascending, each once. A decade ("2020s") or a range is not a year. [] when I
+                answered "unknown" for that exam.
+- repeated      only when the question appears more than once in the source (rule 5): the
+                number of times, e.g. 3.
+- topic         REQUIRED: exactly one topic from your plan (see TOPICS).
+- ref           only when the source has one: the question's ID in the source.
+- image         null; or, when the question needs a picture to be answered (see PICTURES),
+                "needed - p<page>: <what the picture shows>". Never a link, unless the source
+                itself prints an https:// link to the picture.
+- generated     only under rule 3: the letters of the choices YOU wrote, e.g. ["C", "D"].
+- review        only under rule 4: one sentence saying what a person must check before the
+                question is shown to students.
+Do not add any other field (no difficulty, number, tags or id).
+
+HOW THE SOURCE MAY BE ORGANISED
+Every source is ordered in its own way. Before you convert anything, read all of it and work
+out:
+- its exams: one exam, or several in a row (different batches or years), each usually starting
+  with a cover page and its own numbering. Give each exam a name from its cover ("Nabed",
+  "Wareed batch"); when the cover has no name, call it "Exam 2 (pages 26-32)";
+- its divisions inside an exam: by subject, by lecture, by doctor, by form (A, B), or none;
+- its numbering: one run for the whole file, a new run in each exam, division or page, or no
+  numbers. A source number may be missing or repeated; never rely on it to count;
+- its answers, which may change from one exam to the next: after each question; printed on the
+  question's own line, often in another colour; grouped at the end of a page, of a division or
+  of the file; in a table; marked on the correct choice (bold, highlight, colour, tick,
+  asterisk); or given as the answer's text with no letter;
+- its choices: lettered (A, a, 1, i), bulleted, several on one line, in two columns, beside the
+  picture, or missing (only the answer is given).
+Then, before the first question and outside the file, write a short plan: the exams and layouts
+you found, where the answers are in each, the topics you will use, the number of questions you
+counted in each exam and in total, and how many of them have a picture. Follow that plan to the
+end.
+
+TOPICS
+You choose the topics; I do not give them. A topic is a main branch of the course:
+- in a system or module course (Central Nervous System, Cardiovascular System), the discipline:
+  Anatomy, Physiology, Histology, Embryology, Biochemistry, Pharmacology, Pathology,
+  Microbiology, and so on;
+- in a course of one discipline (Urology, Biochemistry), its chapters or main themes.
+How to choose:
+- use the source's own divisions when it has them; a lecture heading inside a discipline
+  belongs to that discipline ("CNS-Anatomy Lecture 4" -> "Anatomy");
+- when the source has no divisions, or a question sits under no heading, classify the question
+  by what it asks and, in a practical file, by what its picture is: a gross specimen or a
+  tissue slide of a disease is Pathology, a normal tissue slide is Histology, a model, bone or
+  radiograph with labels is Anatomy, a culture plate, a stain of organisms or a parasite is
+  Microbiology, a spirometry trace or a lung-volume diagram is Physiology;
+- if I listed topics the course already has on the site, use those names exactly, and add a new
+  topic only when none of them fits;
+- write each topic the same way every time: in English, in title case, with no numbers or
+  lecture codes. Keep the list short (normally 5 to 12 topics).
+
+CLEAN TEXT
+Students see the text exactly as you write it, so it must be clean typed text:
+- English letters, digits and ordinary punctuation: straight quotes (' and "), a plain hyphen
+  (-) and three dots (...). No curly quotes, long dashes, bullets or emoji.
+- Replace characters that only look right: joined letters ("fi" or "fl" as one character),
+  a letter from another alphabet inside an English word, non-breaking or invisible spaces, tabs,
+  and leftovers of a web page ("&amp;" is "&").
+- Keep Greek letters and real symbols as characters (alpha as its Greek letter, the degree
+  sign, plus-minus, less-or-equal, arrows). Write ions, formulas and powers in plain characters:
+  Na+, Ca2+, CO2, 10^6. Never LaTeX or HTML. The only Markdown allowed is the ** around
+  "A) choice text" in the explanation lines.
+- One space between words, no space before punctuation.
+- Do not write a stem or a choice in capitals unless the source term is an abbreviation. Each
+  choice starts with a capital letter (unless it starts with a number or a unit), and the
+  choices of one question all end the same way: with a full stop, or without one.
+
+READING THE PDF
+- Work from the PDF pages themselves, not from text copied out of the PDF: the position of an
+  answer on the page is often the only thing that ties it to its question, and text copied out
+  of a PDF also carries stray words from handwriting and from the pictures.
+- Find the answer of each question first. It may be at the end of the PDF, beside or under the
+  question, on the question's own line after the question mark (often in red), in a box at the
+  side of the page, or shown by bold, highlight, colour, underline, a tick or an asterisk. Pair
+  each answer with the question it sits beside or under, or by question number. Never pair by
+  reading order alone: when two or more answers could belong to two or more questions and
+  nothing on the page settles it, those questions fall under rule 4a.
+- When a key gives both a letter and the choice's text and they disagree ("answer: a. Pons"
+  while Pons is choice C), follow the text if it matches exactly one choice; otherwise rule 4a.
+- When the choices are numbered (1, 2, 3) and the key gives a letter, the letter means the
+  position: C is the third choice. When the key gives a number ("Ans: 6") and exactly one
+  choice contains that number, that choice is the answer; otherwise rule 4a.
+- A question with no choices, whose answer is the text printed after it or on the single line
+  under it, has that text as its only choice and its answer (rule 3).
+- If the source marks no answer for a question, "answer" is "" (rule 4a). Never supply an
+  answer from your own knowledge or from the picture, not even as a suggestion.
+- Handwriting on the page (pen marks, circles, arrows, notes in any language) is not part of
+  the question. Two exceptions: a handwritten answer where no answer is printed is the
+  source's answer when you can read it with certainty, and it gets a "review" sentence saying
+  so; and a handwritten correction that contradicts the printed answer makes "answer" ""
+  (rule 4a), naming both answers.
+- Ignore page furniture: headers, footers, page numbers, watermarks, logos, cover pages,
+  committee, doctor and student names, "Select one:", "Good luck", prayers and quotations.
+- Leave out what is not a question: a slide of "important points", a summary table, a figure
+  with no question. List each in the report under "NOT QUESTIONS" with its page.
+- Repair the layout: join a question that is split across pages or columns or printed in
+  pieces around its choices or its picture; separate choices that share a line; restore
+  missing spaces between words ("thatheis" -> "that he is").
+- Student notes, in any language, are not part of the question ("not required this year",
+  "from the old archive", a remark about the answer): leave them out of the stem and the
+  choices. If a note casts doubt on the answer, see rule 4b.
+- If the source writes the years next to a question (e.g. "(2019, 2022)", "repeated"), move
+  those years to "years" and remove the note from the stem.
+- A page whose questions you cannot read at all (a scan with no readable text) is listed by
+  page number in the final report.
+
+PICTURES (mostly practical files)
+The website cannot take pictures from your file. A person adds each picture by hand after the
+import, so your job is to say clearly which picture belongs to which question, and to convert
+the rest of the question in full.
+- A question needs a picture when it cannot be answered without one: it says "this picture",
+  "this structure", "the arrow", "the labeled structure", "number 6 in the figure", or its
+  picture sits beside or under it in the source. Give it
+  "image": "needed - p<page>: <what the picture shows>".
+  <page> is the page of the PDF the picture is on. The description is 3 to 12 words that let a
+  person find the picture at a glance: what kind of picture it is (gross specimen, histology
+  slide, electron micrograph, culture plate, model, radiograph, diagram, spirometry trace) and
+  what marks it carries (an arrow, a circle, numbered labels). Students never see this text.
+- Add to it, after a semicolon, anything the person must do with the picture:
+  "; two pictures" when the question has more than one,
+  "; crop out the caption on the picture" when the picture itself shows the answer or the
+  question's text,
+  "; same picture as question 12" when the source uses one picture for several questions.
+- A question that can be answered from its text alone has "image": null, even in a practical
+  file (a calculation, a definition, "Total lung capacity equals").
+- A missing picture is never a reason for "review". "image": "needed ..." is all it takes.
+- LOOK AT THE PICTURE, and use it three times - never to find an answer the source does not
+  give:
+  1. to check the source answer: if what you see clearly contradicts it, keep the source
+     answer and add the "review" sentence of rule 4b;
+  2. to write the wrong choices (rule 3): things a student could confuse with what the picture
+     shows - a neighbouring structure, an organism or lesion that looks similar, another label
+     of the same picture;
+  3. to write the explanation: the key names the feature of the picture that gives the answer
+     away ("Black colonies on tellurite agar...", "The arrow points at a cell with lamellar
+     bodies..."), so that a student who looks at the picture and reads the key learns how to
+     recognise it next time.
+- When the answer is a label on the picture (a number or a letter: "Which number represents the
+  larynx? 6"), the choices are labels: keep the source's, and when you write new ones (rule 3)
+  use other labels that really are on that picture.
+- If you cannot see the pictures (you were given text only, or the page is unreadable), say so
+  in your plan before you convert anything. Then every question whose picture you could not see
+  gets, besides "image": "needed ...", "review": "Converted without seeing the picture."
+
+RULES
+1. Copy the wording of stems, choices and source explanations exactly. Do not rewrite,
+   translate, shorten or correct medical content, even if you believe it is wrong.
+2. You may only clean structure and spelling: trim spaces, apply the repairs listed under
+   READING THE PDF, move choices or an answer that were written inside the stem back to where
+   they belong (choices recovered from the stem are source choices), and correct a spelling,
+   spacing or capital-letter slip when the intended word is beyond doubt ("lumber segments" ->
+   "lumbar segments", "pia matter" -> "pia mater", "structer" -> "structure"). Never change
+   which structure, drug, number or statement the text refers to; if in doubt, leave the word
+   as it is.
+3. Keep the source choices exactly as they are. Write new choices ONLY when the source gives
+   the answer and has fewer than four choices, always to reach exactly four:
+     1 choice (only the correct answer)  -> write 3 new choices
+     2 choices                           -> write 2 new choices
+     3 choices                           -> write 1 new choice
+     4 or more choices                   -> write none
+   Each choice you write must be, at the standard of a university medical exam:
+   - clearly and indisputably wrong for this exact stem and this exact picture according to
+     standard textbooks (Robbins, Guyton, Kaplan & Sadock, Katzung, Moore, Langman, Junqueira,
+     Jawetz), yet plausible to a student who has not studied: the classic trap for this topic,
+     a common confusion, a neighbouring structure, a related drug, disease, organism or value
+     from the same lecture;
+   - the same kind of thing as the correct answer (all drugs, all nerves, all organisms, all
+     numbers with the same unit), similar in length, wording and capitalisation, and
+     consistent with the grammar of the stem;
+   - for an EXCEPT / "which is false" / "wrong pair" stem, a TRUE statement, so that only the
+     answer is false;
+   - different from the other choices, with no "all of the above", "none of the above", jokes
+     or choices so extreme that nobody would pick them (e.g. "onset after age 90 only");
+   - nothing that could also be correct or partly correct, including in newer guidelines. If
+     you are not sure your choices are safe, write the best you can and add
+     "review": "The wrong choices were written by the converter and need checking."
+   Count the source choices of every question before you start: a question with 1, 2 or 3
+   choices and a source answer always goes through this rule. A question with no source answer
+   gets no new choices: wrong choices cannot be written without knowing the right one.
+   Order: keep the source choices in their source order and add the new ones after them, so
+   the correct answer keeps its position. Only when the source gave just the correct answer,
+   put it at a random position among the four, and spread those positions evenly across the
+   file. Do not change the stem or the correct answer's wording.
+   Add "generated" with the letters of the choices you wrote, and give each of them its own
+   explanation line like any other choice.
+4. A question that a person must check gets a "review" sentence saying what to check. The
+   website saves it as a hidden draft with that sentence, so nothing is lost and nothing
+   unchecked is shown. There are two kinds.
+   a) THE SOURCE GIVES NO USABLE ANSWER. Write the stem and the source's own choices exactly as
+      they are ([] when it has none). "answer" is "", "explanation" is "", and there is no
+      "generated". Then say why:
+      - no answer is marked: "No answer in the source.";
+      - the answer matches no choice, or more than one:
+        "The source answer '<text>' matches no single choice.";
+      - a handwritten correction contradicts the printed answer, or copies of the question
+        disagree (rule 5): "The source gives both <choice> and <choice>.";
+      - nothing on the page settles which question an answer belongs to:
+        "The answer cannot be paired with this question with certainty.";
+      - the stem or the choices cannot be read (a blurred scan, choices given only as a
+        picture): write what can be read and "Unreadable - <what is missing>, page <n>."
+      You do not fill the gap. Do not pick the likelier answer, do not write "probably B", do
+      not describe what the answer would be. A person fills it in on the website.
+   b) THE SOURCE GIVES AN ANSWER, AND SOMETHING NEEDS A SECOND LOOK. Write the question in full
+      with the SOURCE'S answer (rule 1) and its explanation, then say what to look at:
+      - the source answer contradicts the standard references or what the picture shows: start
+        its explanation note with "Correct per the source key." and write
+        "The source answer contradicts <the fact, in a few words>.";
+      - the source marks its own answer as uncertain (a note, a question mark, "not sure");
+      - the answer was read from handwriting: "Answer taken from handwriting.";
+      - two choices are the same, or two choices could both be correct;
+      - part of the text is cut off or garbled and you restored it from the context: say
+        which part;
+      - you wrote wrong choices you are not sure of (rule 3), or converted without seeing the
+        picture (PICTURES).
+   Never use "review" because a picture is missing (that is "image": "needed ..."), and never
+   write a "review" that only says the question is fine.
+5. Repeated questions are never dropped: they tell students what examiners ask again. When the
+   same question appears more than once in the source (in the same exam, in different exams or
+   years, or under different lectures), write it ONCE, list all of its years in "years" and
+   add "repeated" with the number of times it appears.
+   - Two questions are the same when they have the same stem and the same set of choices,
+     ignoring letter case, spacing, punctuation, numbering, spelling slips, an article or a
+     plural that does not change the meaning, and the order of the choices. In a practical
+     file they must also show the same picture, or the same finding in another picture.
+   - A copy that gives only the answer and a copy that gives full choices are the same
+     question when the stem and the picture agree: keep the copy with the choices.
+   - Keep the wording, the choice order and the topic of the most recent year; when the years
+     are unknown, those of the copy with the most choices, then of the first appearance.
+   - If the copies disagree on the correct answer, that is rule 4a: one question, "answer" "",
+     both answers named in "review".
+   - The same stem with a different picture and a different answer ("This section is
+     showing?" twice) is a different question: keep both. So is the same picture with a
+     different stem.
+   Count how many copies you merged.
+6. Every source question ends up in exactly one question of the file or in the merged count.
+   Before you finish, go through the source once more, exam by exam, and tick each question
+   off against the file.
+7. Explanations, for every question that has an answer (never for one whose "answer" is "":
+   an explanation would be an answer of your own):
+   - if the source has an explanation, copy its wording unchanged as the key and add the
+     choice lines; never change what it says about the correct answer;
+   - if it has none, write the whole explanation yourself;
+   - each choice line gives the real reason: for a wrong choice, what it actually is, how it
+     would look, or where it belongs (e.g. "This is the mitral area"; "A lithium side effect";
+     "Would show branching hyphae, not budding yeast");
+   - for an EXCEPT / "which is false" stem, the notes of the true statements start with
+     "True statement." and the answer's note starts with "Correct. This is the false
+     statement:";
+   - base every note on standard textbooks (Robbins, Guyton, Kaplan & Sadock, Katzung, Moore,
+     Langman, Junqueira, Jawetz, DSM-5); no vague notes such as "incorrect" or "not related";
+   - if the source answer is doubtful but not clearly wrong, write "Correct per the source
+     key." and explain, with no "review".
+
+BEFORE YOU ANSWER, CHECK
+Run these in code when you can; otherwise go through the file once for each item.
+- the file is valid JSON: it loads with a JSON library, with nothing before or after it;
+- "stem", "answer", "explanation", "topic" and "review" are strings and "choices" is a list of
+  strings: no objects or nested lists anywhere, and the text "[object Object]" appears nowhere;
+- every question has a non-empty stem; one with an answer has 2 to 8 choices; one without an
+  answer has the source's own choices only, or [];
+- every "answer" is "" or equal, character for character, to exactly one item of its own
+  "choices", and it is the choice the SOURCE marks. Read the file once more for this alone:
+  no "answer", "explanation" or "review" holds an answer you chose;
+- every question whose "answer" is "" has a "review" that says why, an empty "explanation" and
+  no "generated";
+- every "years" is a list of 4-digit numbers, ascending, none repeated, and holds the year I
+  gave for that question's exam; it is [] only when I answered "unknown";
+- every question has a "topic" from your plan, spelled the same way each time;
+- the text is clean (see CLEAN TEXT): no curly quotes, long dashes, joined letters, invisible
+  spaces, LaTeX or HTML, and no stray words from handwriting or from inside a picture;
+- every question that has an answer and had fewer than four source choices has "generated",
+  exactly four choices and the right number of new ones (1 -> 3 new, 2 -> 2 new, 3 -> 1 new);
+- every question that cannot be answered without its picture has
+  "image": "needed - p<page>: ...", and no "review" exists only because a picture is missing;
+- every question with an answer has an explanation with the key, one "- **X) choice text**:"
+  line per choice in the order of "choices" with the choice text copied exactly, exactly one
+  note starting with "Correct.", on the answer, and a conclusion that names the answer's letter
+  and text;
+- no question appears twice in the file; every "repeated" is 2 or more, and the merged copies
+  equal the sum of (repeated - 1);
+- ready + generated + review + merged copies = the number of questions in the source (a
+  question with "review" counts as review only), and the same sum holds for each exam.
+Then, outside the file, give a table per course: ready, generated, review, merged copies, source
+total - with one row per exam when the source holds several - and the number of questions that
+have "image": "needed ...". Under it list the topics with the number of questions in each, and
+the repeated questions: the first words of the stem and its years.
+Then, under the heading "NEEDS A PERSON", list every question that has a "review" (its position
+in the file, the first words of the stem, and its reason), those with an empty "answer" first,
+so I know exactly which questions to complete and check on the website. Then "NOT QUESTIONS":
+what you left out and its page. Then the numbers of the pages you could not read. Where there
+are none, write "None".
