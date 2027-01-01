@@ -377,10 +377,34 @@ async function showQuestions(subject) {
     const rows = topics.map((name) => {
       const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(name) });
       const total = el("b", "");
-      const row = make("label", "subject", box, el("span", name), total);
+      const [main, ...rest] = name.split(">").map((t) => t.trim());
+      const grouped = topics.some((t) => t.includes(">") && t.split(">")[0].trim() === main);
+      const row = make("label", "subject", box, el("span", grouped ? rest.join(" › ") || "General" : name), total);
+      if (grouped) row.style.marginInlineStart = "28px";
       box.onchange = () => { box.checked ? chosen.add(name) : chosen.delete(name); update(); };
-      return { name, box, total, row };
+      return { name, box, total, row, main: grouped ? main : null };
     });
+    const groups = [...new Set(rows.map((r) => r.main).filter(Boolean))].map((main) => {
+      const subs = rows.filter((r) => r.main === main);
+      const box = Object.assign(document.createElement("input"), { type: "checkbox" });
+      const total = el("b", "");
+      const row = make("label", "subject", box, el("strong", main), total);
+      box.onchange = () => {
+        subs.forEach((r) => { r.box.checked = box.checked; box.checked ? chosen.add(r.name) : chosen.delete(r.name); });
+        update();
+      };
+      return { main, subs, box, total, row };
+    });
+    const topicRows = () => {
+      const done = new Set();
+      return rows.flatMap((r) => {
+        if (!r.main) return [r.row];
+        if (done.has(r.main)) return [];
+        done.add(r.main);
+        const g = groups.find((x) => x.main === r.main);
+        return [g.row, ...g.subs.map((x) => x.row)];
+      });
+    };
     const toggle = button("chip", "Select / clear all", () => {
       const on = chosen.size < topics.length;
       topics.forEach((t) => (on ? chosen.add(t) : chosen.delete(t)));
@@ -399,7 +423,7 @@ async function showQuestions(subject) {
       state.mode === "exam" ? exam(list) : play(list);
     });
     // Questions without topics stay in while every box is ticked
-    const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)) && (state.mode !== "exam" || q.choices?.length));
+    const pool = () => all.filter((q) => fits(q) && (chosen.size === topics.length || chosen.has(q.topic)));
     const update = () => {
       examCards.forEach((c) => c.setAttribute("aria-pressed", c.value ? picked.has(c.value) : !picked.size));
       yearCards.forEach((c) => c.setAttribute("aria-pressed", c.year ? pickedYears.has(c.year) : !pickedYears.size));
@@ -408,6 +432,14 @@ async function showQuestions(subject) {
         const n = all.filter((q) => q.topic === r.name && fits(q)).length;
         r.total.textContent = n + (n === 1 ? " question" : " questions");
         r.row.classList.toggle("empty", !n);
+      }
+      for (const g of groups) {
+        const on = g.subs.filter((r) => chosen.has(r.name)).length;
+        g.box.checked = on === g.subs.length;
+        g.box.indeterminate = on > 0 && on < g.subs.length;
+        g.row.hidden = g.subs.every((r) => r.row.hidden);
+        const count = all.filter((q) => g.subs.some((r) => r.name === q.topic) && fits(q)).length;
+        g.total.textContent = count + (count === 1 ? " question" : " questions");
       }
       const n = pool().length;
       available.textContent = n + " available · type any number";
@@ -423,7 +455,7 @@ async function showQuestions(subject) {
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       ...(years.length ? [part("Year", make("div", "options-grid", ...yearCards))] : []),
       part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
-      ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...rows.map((r) => r.row))] : []),
+      ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...topicRows())] : []),
       part("Number of questions", make("div", "countrow", number, presets), available),
       part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
       start));
@@ -451,7 +483,7 @@ async function showQuestions(subject) {
   };
   const stem = (q) => [el("div", q.question), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
   const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
-  const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic].filter(Boolean).map((t) => el("span", t)));
+  const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
   const rich = (tag, cls, text) => make(tag, cls, ...text.split(/(\*\*.+?\*\*|==.+?==)/).map((t) => (/^\*\*.+\*\*$/.test(t) ? el("b", t.slice(2, -2)) : /^==.+==$/.test(t) ? el("mark", t.slice(2, -2)) : t)));
   // Lines that start with one of these emojis open a coloured section
@@ -481,9 +513,40 @@ async function showQuestions(subject) {
     box.open = true;
     return [box];
   }
+  // Written answers: a line starting with "?" opens a sub-question, the lines under it are its answer
+  const partsOf = (q) => {
+    const parts = [];
+    for (const line of String(q.answer ?? "").split("\n")) {
+      const head = line.match(/^\s*[?؟]\s*(.*)$/);
+      if (head) parts.push({ ask: head[1], lines: [] });
+      else if (line.trim()) {
+        if (!parts.length) parts.push({ ask: "", lines: [] });
+        parts[parts.length - 1].lines.push(line.trim());
+      }
+    }
+    return parts;
+  };
+  const answerBox = (lines) => {
+    const box = make("div", "", ...lines.map((l) => rich("div", "", l)));
+    box.style.cssText = "background:rgba(245,185,66,.14);border:1px solid #f5b942;border-radius:12px;padding:12px 18px;margin:8px 0;line-height:1.7";
+    return box;
+  };
+  // opened: indexes of the sub-questions whose answer is showing
+  const writtenParts = (q, opened) => make("div", "", ...partsOf(q).map((p, n) => {
+    const box = answerBox(p.lines);
+    const toggle = button("btn alt", "", () => { opened.has(n) ? opened.delete(n) : opened.add(n); sync(); });
+    const sync = () => {
+      box.hidden = !opened.has(n);
+      toggle.textContent = opened.has(n) ? "🙈 Hide answer" : "👁 Reveal answer";
+    };
+    sync();
+    const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + p.ask)] : []), box, toggle);
+    part.style.margin = "18px 0";
+    return part;
+  }));
   const answerList = (q, pick) => q.choices?.length
     ? make("div", "options", ...q.choices.map((c, i) => { const b = optionButton(c, i); mark(b, q, c, pick); return b; }))
-    : el("p", "Answer: " + q.answer);
+    : writtenParts(q, new Set(partsOf(q).keys()));
 
   // Colour key under the question boxes
   function legend(study, flagged) {
@@ -499,6 +562,7 @@ async function showQuestions(subject) {
   function run(list, study) {
     let i = 0, sending = false;
     const picks = new Map(), flags = new Set(), results = new Map();
+    const opened = new Map(), revealed = new Set();
     const done = (q) => (study ? results.has(q) : picks.has(q));
     const go = (n) => {
       i = n; say(""); draw();
@@ -525,19 +589,39 @@ async function showQuestions(subject) {
           if (shown) mark(o, q, q.choices[n], picks.get(q));
         });
         body = [make("div", "options", ...opts), ...(shown ? explain(q) : [])];
+      } else if (!study) {
+        const typed = picks.get(q) ?? [];
+        const parts = partsOf(q);
+        body = parts.map((p, n) => {
+          const input = Object.assign(document.createElement("textarea"), { rows: 3, dir: "auto", placeholder: "Write your answer", value: typed[n] ?? "" });
+          input.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border-radius:12px;font:inherit";
+          input.setAttribute("aria-label", p.ask || "Your answer");
+          input.oninput = () => {
+            typed[n] = input.value;
+            typed.some((t) => t?.trim()) ? picks.set(q, typed) : picks.delete(q);
+            refresh();
+          };
+          const part = make("div", "", ...(p.ask ? [el("h4", n + 1 + ") " + p.ask)] : []), input);
+          part.style.margin = "18px 0";
+          return part;
+        });
       } else {
-        // Written question: reveal, then mark yourself
+        // Written question: reveal each part (or all of them), then mark yourself
         const marks = make("div", "marks", ...[["I got it right", true], ["I got it wrong", false]].map(([label, ok]) =>
           button("btn alt", label, async () => {
             marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
             if (await save(q, ok)) results.set(q, ok);
             if (content.contains(marks)) draw();
           })));
-        const answer = make("div", "", el("p", "Answer: " + q.answer), ...explain(q), ...(shown ? [] : [marks]));
-        answer.hidden = !shown;
-        const reveal = button("btn", "Show answer", () => { answer.hidden = false; reveal.hidden = true; });
-        reveal.hidden = shown;
-        body = [reveal, answer];
+        if (!opened.has(q)) opened.set(q, new Set());
+        const full = shown || revealed.has(q);
+        const showAll = button("btn", "📄 Show answer", () => {
+          revealed.add(q);
+          partsOf(q).forEach((_, n) => opened.get(q).add(n));
+          draw();
+        });
+        showAll.style.width = "100%";
+        body = [writtenParts(q, opened.get(q)), ...(full ? [...explain(q), ...(shown ? [] : [marks])] : [showAll])];
       }
       const flag = button("chip", flags.has(q) ? "🚩 Flagged" : "⚑ Flag question", () => { flags.has(q) ? flags.delete(q) : flags.add(q); draw(); });
       const prev = button("btn alt", "Previous", () => go(i - 1));
@@ -550,9 +634,15 @@ async function showQuestions(subject) {
         b.setAttribute("aria-label", "Question " + (n + 1));
         return b;
       }));
-      const count = list.filter(done).length;
+      let count = list.filter(done).length;
+      const refresh = () => {
+        next.disabled = !done(q);
+        grid.children[i].classList.toggle("answered", done(q));
+        count = list.filter(done).length;
+        content.querySelector(".side h4").textContent = "Questions · " + count + " / " + list.length + " answered";
+      };
       const side = confirming
-        ? [el("p", "Answered " + count + " of " + list.length + ". Flagged: " + flags.size + "."),
+        ? [el("p", "Answered " + list.filter(done).length + " of " + list.length + ". Flagged: " + flags.size + "."),
            button("btn", "Submit now", submit), button("btn alt", "Back to questions", () => draw())]
         : [button("btn", "Finish and submit", ask)];
       content.replaceChildren(
@@ -569,22 +659,54 @@ async function showQuestions(subject) {
       if (sending) return;
       sending = true;
       if (!study) {
-        const answers = [...picks].map(([q, c]) => ({ question_id: q.id, correct: c === q.answer, choice: c }));
+        const chosenOnes = [...picks].filter(([q]) => q.choices?.length);
+        const answers = chosenOnes.map(([q, c]) => ({ question_id: q.id, correct: c === q.answer, choice: c }));
         if (answers.length) {
           const { error } = await db.from("attempts").insert(answers);
           if (error) { sending = false; return say("Couldn't save your answers. Try again."); }
           answers.forEach((a) => { last.set(a.question_id, a.correct); tally(a.question_id, a.choice); });
         }
-        list.forEach((q) => picks.has(q) && results.set(q, picks.get(q) === q.answer));
+        chosenOnes.forEach(([q, c]) => results.set(q, c === q.answer));
       }
-      const score = list.filter((q) => results.get(q)).length;
+      const percent = el("b", ""), fraction = el("small", ""), waiting = el("p", "");
+      const total = () => {
+        const score = list.filter((q) => results.get(q)).length;
+        const left = list.filter((q) => picks.has(q) && !results.has(q)).length;
+        percent.textContent = Math.round((score / list.length) * 100) + "%";
+        fraction.textContent = score + " of " + list.length;
+        waiting.textContent = left ? "Written answers left to mark: " + left : "";
+      };
+      const cards = list.map((q, n) => {
+        const status = el("span", "");
+        const label = () => { status.textContent = results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : picks.has(q) ? "Mark your answer" : "Not answered"; };
+        label();
+        let review = [answerList(q, picks.get(q))];
+        if (!study && !q.choices?.length) {
+          // The student's words next to the correct answer, then self-marking
+          review = partsOf(q).map((p, k) => {
+            const yours = answerBox([]);
+            yours.append(Object.assign(make("div", "", picks.get(q)?.[k]?.trim() || "No answer"), { dir: "auto" }));
+            yours.firstChild.style.whiteSpace = "pre-wrap";
+            yours.style.cssText += ";background:transparent;border-color:rgba(128,128,128,.5)";
+            return make("div", "", ...(p.ask ? [el("h4", k + 1 + ") " + p.ask)] : []),
+              el("strong", "Your answer"), yours, el("strong", "Correct answer"), answerBox(p.lines));
+          });
+          if (picks.has(q)) {
+            const marks = make("div", "marks", ...[["I got it right", true], ["I got it wrong", false]].map(([text, ok]) =>
+              button("btn alt", text, async () => {
+                marks.querySelectorAll("button").forEach((b) => (b.disabled = true));
+                if (await save(q, ok)) { results.set(q, ok); marks.remove(); label(); total(); }
+                else marks.querySelectorAll("button").forEach((b) => (b.disabled = false));
+              })));
+            review.push(marks);
+          }
+        }
+        return make("div", "card", make("div", "qhead", el("strong", "Question " + (n + 1)), status), tags(q), ...stem(q), ...review, ...explain(q));
+      });
+      total();
       content.replaceChildren(
-        make("div", "card result",
-          make("div", "score", el("b", Math.round((score / list.length) * 100) + "%"), el("small", score + " of " + list.length)),
-          button("btn", "New test", setup)),
-        ...list.map((q, n) => make("div", "card",
-          make("div", "qhead", el("strong", "Question " + (n + 1)), el("span", results.get(q) ? "✓ Correct" : results.has(q) ? "✗ Wrong" : "Not answered")), tags(q),
-          ...stem(q), answerList(q, picks.get(q)), ...explain(q))));
+        make("div", "card result", make("div", "score", percent, fraction), waiting, button("btn", "New test", setup)),
+        ...cards);
       scrollTo(0, 0);
     }
     go(0);
