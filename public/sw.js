@@ -20,3 +20,17 @@ self.addEventListener("fetch", (event) => {
       .catch(async () => (await caches.match(request)) ?? Response.error())
   );
 });
+
+self.addEventListener("push", (event) => {
+  const data = event.data?.json() ?? {};
+  event.waitUntil(self.registration.showNotification(data.title || "Lajneh", {
+    body: data.body || "",
+    icon: "icon-192.png",
+    data: { url: "dashboard.html" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL(event.notification.data.url, self.registration.scope).href));
+});
