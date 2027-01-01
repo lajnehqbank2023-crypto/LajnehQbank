@@ -10,8 +10,11 @@ SOURCES AND ACCURACY
 OUTPUT (JSON only, no other text)
 {"format":"lajneh-questions/v1","course":{"name":"Pediatrics"},"section":"theory","questions":[
 {"stem":"","choices":[""],"answer":"","topic":"","exam":"","years":[],"explanation":"","image":null,"review":null,"generated":null,"ref":null}]}
-- "answer" is the exact text of one choice. "exam" is "mid", "final", "mini-osce", "lab" or "".
-- "topic" is the lecture name. "review" is null when fully verified, otherwise a short reason.
+- For multiple-choice questions, "answer" is the exact text of one choice. "exam" is "mid", "final", "mini-osce", "lab" or "".
+- "topic" is "Main title > Sub title" (e.g. "Respiratory > Bronchiolitis"). If I give you a list of titles, use only those, spelled exactly; otherwise choose them and keep the spelling consistent.
+- Put a year in "years" only if the source or I mention it.
+- WRITTEN questions (short answer, OSCE, lab): "choices" is [], and do not invent choices. "stem" is the case or a specific introduction. "answer" is one string where each sub-question is a line starting with "? " followed by its answer on the next lines, e.g. "? What are the findings?\n**Hyperinflation** and flat diaphragm.\n? What is the causative organism?\nRSV". Keep all sub-questions of one case or picture in one question. In the explanation, skip the ❌ box.
+- "review" is null when fully verified, otherwise a short reason.
 - If you had to write missing choices, list them in "generated".
 
 EXPLANATION (detailed, in clear English, one string with \n between lines)
