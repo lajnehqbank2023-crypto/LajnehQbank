@@ -442,7 +442,13 @@ async function showQuestions(subject) {
     let i = 0, sending = false;
     const picks = new Map(), flags = new Set(), results = new Map();
     const done = (q) => (study ? results.has(q) : picks.has(q));
-    const go = (n) => { i = n; say(""); draw(); scrollTo(0, 0); };
+    const go = (n) => {
+      i = n; say(""); draw();
+      // On phones, start at the question itself, leaving room for a fixed top bar
+      const card = content.querySelector(".run .card");
+      if (card && matchMedia("(max-width: 800px)").matches) { card.style.scrollMarginTop = "70px"; card.scrollIntoView(); }
+      else scrollTo(0, 0);
+    };
     function draw(confirming) {
       const q = list[i], shown = study && results.has(q);
       const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
