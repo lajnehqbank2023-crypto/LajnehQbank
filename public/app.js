@@ -971,14 +971,23 @@ footer.site-footer{--panel:#081b2b;--ink:#fff;--muted:#b7c6d4;--line:rgba(255,25
   const total = el("b", ""), count = Object.assign(el("p", ""), { className: "count", hidden: true });
   count.append(total, el("span", "Questions"));
   about.append(count);
-  // Tap the footer logo to switch between white and its original colours
+  // Tapping the footer logo shows its original colours for a moment
   const logo = about.querySelector("img");
   const mark = Object.assign(el("button", ""), { type: "button", className: "mark" });
   mark.setAttribute("aria-label", "Show the logo in colour");
   mark.setAttribute("aria-pressed", "false");
   logo.replaceWith(mark);
   mark.append(logo);
-  mark.onclick = () => mark.setAttribute("aria-pressed", logo.classList.toggle("lit"));
+  let fade;
+  mark.onclick = () => {
+    logo.classList.add("lit");
+    mark.setAttribute("aria-pressed", "true");
+    clearTimeout(fade);
+    fade = setTimeout(() => {
+      logo.classList.remove("lit");
+      mark.setAttribute("aria-pressed", "false");
+    }, 1500);
+  };
   const refresh = async () => {
     const { data, error } = await db.rpc("question_count");
     if (error || data == null) return;
