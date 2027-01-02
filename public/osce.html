@@ -126,8 +126,107 @@
   }
 
   let timer;
+  // الدراسة الثنائية: المختبِر يرى الأسئلة ويصحح، والممتحَن يقرأ أو يشاهد ثم يجيب شفهياً
+  let channel;
+  function duo(x, code, examiner, reading, minutes) {
+    const video = Boolean(x.video), extra = x.extra ?? [];
+    const items = [...(video ? [] : x.checklist).map((q) => ({ q })), ...extra];
+    const text = (tag, value) => Object.assign(el(tag, value), { dir: "auto", style: "white-space:pre-line" });
+    const note = el("p", "Connecting…"), face = row("os-clock");
+    note.setAttribute("role", "status");
+    const show = (...nodes) => { $("board").hidden = true; $("run").hidden = false; $("run").replaceChildren(...nodes, " ", button("Leave", leave, "os-ghost")); $("run").scrollIntoView(); };
+    let paused = false, answering = false;
+    const startClock = (mins, end, onPause) => {
+      const ring = row("os-ring", Object.assign(el("div", ""), { className: "os-time" }));
+      face.replaceChildren(ring);
+      countdown(ring, mins, end, onPause);
+    };
+    // مؤقت الإجابة مشترك: الإيقاف أو التكملة عند أحدهما يطبق على الآخر
+    const answerClock = () => {
+      answering = true;
+      startClock(minutes, () => (note.textContent = "Time is up."), (value) => { paused = value; send({ pause: value }); });
+      face.firstChild.setPaused(paused);
+    };
+    const send = (payload) => channel.send({ type: "broadcast", event: "duo", payload });
+    const player = video ? Object.assign(el("video", ""), { src: x.video, controls: true, playsInline: true, preload: "metadata", style: "display:block;width:100%;max-height:60vh;border-radius:14px;margin-bottom:14px" }) : null;
+    let stage = "read", marks = null;
+    const result = () => {
+      clearInterval(timer);
+      const percent = Math.round((100 * marks.filter(Boolean).length) / (marks.length || 1));
+      if (!examiner) { data.scores[x.id] = percent; keep(); }
+      show(el("h2", examiner ? "Your partner’s result" : "Your result"), Object.assign(el("div", percent + "%"), { className: "os-time" }),
+        ...items.flatMap((item, i) => [text("p", (marks[i] ? "✅ " : "❌ ") + item.q), ...(item.a ? [text("p", "Model answer: " + item.a)] : [])]),
+        ...(x.explanation ? [el("h3", "Case explanation"), text("p", x.explanation)] : []));
+    };
+    const answer = () => {
+      if (stage !== "read") return;
+      stage = "answer";
+      player?.pause();
+      send({ stage });
+      const film = row("", ...(player ? [player] : []));
+      film.hidden = true;
+      const again = button("▶ Watch the video again", () => { film.hidden = !film.hidden; if (film.hidden) player.pause(); }, "os-ghost");
+      show(el("h2", video ? "Answer your examiner’s questions" : x.task || "Take a history from your partner."), face, note, film, ...(player ? [again] : []));
+      answerClock();
+    };
+    const examine = () => {
+      const picked = items.map(() => null);
+      const rows = items.map((item, i) => {
+        const yes = button("✓ Correct", () => pick(true), "os-ghost"), no = button("✗ Wrong", () => pick(false), "os-ghost");
+        function pick(value) {
+          picked[i] = value;
+          for (const [b, on, color] of [[yes, value, "#16a34a"], [no, !value, "#dc2626"]]) {
+            b.setAttribute("aria-pressed", on);
+            b.style.background = on ? color : "";
+            b.style.color = on ? "#fff" : "";
+          }
+        }
+        return row("", text("p", i + 1 + ". " + item.q), ...(item.a ? [text("p", "Model answer: " + item.a)] : []), yes, " ", no);
+      });
+      const link = new URL("osce.html", location.href);
+      link.search = new URLSearchParams({ s: key, room: code, station: x.id, r: reading, m: minutes });
+      const copy = button("Copy partner link", async () => {
+        try { await navigator.clipboard.writeText(link.href); copy.textContent = "Link copied"; }
+        catch { prompt("Copy this link", link.href); }
+      }, "btn");
+      show(el("h2", "You are the examiner"), copy, note, face, text("p", x.about), ...rows,
+        button("Finish and send result", () => {
+          const left = picked.filter((p) => p === null).length;
+          if (left && !confirm(left + " not marked. Count them as wrong?")) return;
+          marks = picked.map(Boolean);
+          send({ marks });
+          result();
+        }, "btn"));
+    };
+    if (examiner) examine();
+    else show(el("h2", "You are the candidate"), face, ...(player ? [player] : []), text("p", x.about), button("Next", answer, "btn"), note);
+    channel = db.channel("osce-duo-" + code);
+    channel.on("broadcast", { event: "duo" }, ({ payload }) => {
+      if (examiner) {
+        if (payload.hello) {
+          note.textContent = "Partner connected.";
+          if (marks) send({ marks });
+          else if (answering) send({ pause: paused });
+        }
+        if (payload.stage && !marks) { note.textContent = "Your partner is answering now."; if (!answering) answerClock(); }
+      } else if (payload.marks) { marks = payload.marks; result(); }
+      if ("pause" in payload && answering && !marks) {
+        paused = payload.pause;
+        face.firstChild.setPaused(paused);
+      }
+    }).subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        note.textContent = examiner ? "Send the link to your partner." : "Connected. Your examiner will mark you.";
+        if (!examiner) { send({ hello: true }); if (stage === "answer") send({ stage }); }
+        else if (marks) send({ marks });
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") note.textContent = "Connection problem. Check your internet.";
+    });
+    if (!examiner) {
+      if (reading && !video) startClock(reading, answer);
+    }
+  }
   // مؤقت دائري يمكن إيقافه وتكملته
-  const countdown = (ring, minutes, end) => {
+  const countdown = (ring, minutes, end, onPause) => {
     clearInterval(timer);
     const total = minutes * 60000, time = ring.firstChild;
     let left = total, until = Date.now() + total, paused = false;
@@ -142,19 +241,22 @@
       show();
       if (!left) { clearInterval(timer); end(); }
     };
-    const pause = button("⏸ Pause timer", () => {
+    const setPaused = (value) => {
+      if (value === paused) return;
       if (!paused) left = Math.max(0, until - Date.now());
       else until = Date.now() + left;
       paused = !paused;
       ring.classList.toggle("paused", paused);
       pause.textContent = paused ? "▶ Resume timer" : "⏸ Pause timer";
       show();
-    }, "os-ghost");
+    };
+    const pause = button("⏸ Pause timer", () => { setPaused(!paused); onPause?.(paused); }, "os-ghost");
+    ring.setPaused = setPaused;
     ring.after(pause);
     timer = setInterval(tick, 250);
     tick();
   };
-  const leave = () => { clearInterval(timer); $("run").replaceChildren(); $("run").hidden = true; $("board").hidden = false; draw(); };
+  const leave = () => { clearInterval(timer); if (channel) { db.removeChannel(channel); channel = null; } $("run").replaceChildren(); $("run").hidden = true; $("board").hidden = false; draw(); };
   // السؤال ← أخذ القصة ← الأسئلة التي سألها ← أسئلة إضافية ← التقييم والشرح
   function practise(x) {
     let reading = x.reading ?? 2, minutes = x.minutes ?? 8;
@@ -255,7 +357,8 @@
       };
       say("");
       $("run").replaceChildren(el("h2", "Before you start"), el("p", "Recommended: " + (player ? "questions " : "reading " + reading + " min, history ") + minutes + " min"),
-        station.line, ...(player ? [] : [read.line]), button("Start", start, "btn"), " ", quit());
+        station.line, ...(player ? [] : [read.line]), button("Start", start, "btn"), " ",
+        button("👥 Study with a partner", () => duo(x, crypto.randomUUID().slice(0, 8), true, player ? 0 : Math.max(0, Number(read.input.value) || 0), Math.max(1, Number(station.input.value) || minutes)), "os-ghost"), " ", quit());
       $("run").scrollIntoView();
     };
     const history0 = () => (reading ? read() : history());
@@ -267,5 +370,9 @@
   $("details").onclick = () => { details = !details; $("details").textContent = details ? "Hide details" : "Show details"; draw(); };
   $("onlySaved").onclick = () => { onlySaved = !onlySaved; $("onlySaved").setAttribute("aria-pressed", onlySaved); $("onlySaved").textContent = onlySaved ? "★ Saved only" : "Saved only"; draw(); };
   draw();
+  // فتح رابط الزميل
+  const params = new URLSearchParams(location.search);
+  const joined = list.find((x) => String(x.id) === params.get("station"));
+  if (params.get("room") && joined) duo(joined, params.get("room"), false, Number(params.get("r")) || 0, Number(params.get("m")) || 8);
 })();
 </script></body></html>
