@@ -242,7 +242,8 @@ async function myCourses(data, cards) {
   return { bar, apply };
 }
 
-// Batch name shown beside each past-exam year, e.g. 2024: "اسم الدفعة"
+// اكتب هون اسم الدفعة جنب كل سنة، سطر لكل سنة وبآخره فاصلة، مثال:
+//   2024: "اسم الدفعة",
 const BATCHES = {
 };
 
@@ -479,7 +480,7 @@ async function showQuestions(subject) {
       c.value = value;
       return c;
     });
-    const yearCards = [["", "All"], ...years.map((y) => [y, String(y)])].map(([value, title]) => {
+    const yearCards = [["", "All"], ...years.map((y) => [y, BATCHES[y] ? y + " · " + BATCHES[y] : String(y)])].map(([value, title]) => {
       const c = button("option", "", () => {
         if (!value) pickedYears.clear();
         else pickedYears.has(value) ? pickedYears.delete(value) : pickedYears.add(value);
@@ -607,7 +608,7 @@ async function showQuestions(subject) {
     b.append(Object.assign(el("b", percent + "%"), { style: "margin-inline-start:auto;padding-inline-start:12px" }));
   };
   const stem = (q) => [el("div", noStars(q.question)), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
-  const yearTag = (y) => Object.assign(el("span", BATCHES[y] ? y + " · " + BATCHES[y] : String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
+  const yearTag = (y) => Object.assign(el("span", BATCHES[y] ? "🎓 " + BATCHES[y] + " · " + y : "🎓 " + y), { className: "ytag" });
   const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
   const noStars = (t) => String(t).replaceAll("**", "");
@@ -642,6 +643,7 @@ async function showQuestions(subject) {
 .xbody p,.xbody li{font-size:inherit!important;line-height:inherit!important;margin:6px 0;opacity:1!important}
 .xbody .xsec:not(.src) h4{font-size:1.1rem!important;font-weight:700;margin:0 0 6px}
 .xbody .xtable table{font-size:1rem;line-height:1.6}
+.qtags .ytag{display:inline-block;background:linear-gradient(135deg,#6366f1,#a855f7 55%,#ec4899);color:#fff;font-weight:700;font-size:.9rem;padding:4px 14px;border:0;border-radius:999px;box-shadow:0 3px 10px rgba(168,85,247,.35)}
 .xbody ul{margin:6px 0;padding-inline-start:22px}
 .xbody h5{font-size:1rem;margin:12px 0 4px;opacity:.8}
 .xbody code{font:inherit;font-weight:700;font-size:.92em;color:#0891b2;background:rgba(8,145,178,.12);border:1px solid rgba(8,145,178,.35);border-radius:6px;padding:0 6px}
