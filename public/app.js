@@ -958,7 +958,7 @@ footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel
   about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
     el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."),
     Object.assign(el("p", "Practise questions, save the ones that matter and follow your progress, one day at a time. Made by students, for students."), { className: "more" }));
-  const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]]
+  const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"], ["Privacy policy", "privacy.html"], ["Terms", "terms.html"]]
     .map(([text, href]) => link(href, text));
   const social = Object.entries(SOCIAL).filter(([, href]) => href).map(([name, href]) => {
     const i = el("i", "");
