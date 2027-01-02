@@ -128,7 +128,7 @@
   let timer;
   // الدراسة الثنائية: المختبِر يرى الأسئلة ويصحح، والممتحَن يقرأ أو يشاهد ثم يجيب شفهياً
   let channel;
-  function duo(x, code, examiner, reading, minutes) {
+  function duo(x, code, examiner, reading, minutes, creator) {
     const video = Boolean(x.video), extra = x.extra ?? [];
     const items = [...(video ? [] : x.checklist).map((q) => ({ q })), ...extra];
     const text = (tag, value) => Object.assign(el(tag, value), { dir: "auto", style: "white-space:pre-line" });
@@ -150,6 +150,17 @@
     const send = (payload) => channel.send({ type: "broadcast", event: "duo", payload });
     const player = video ? Object.assign(el("video", ""), { src: x.video, controls: true, playsInline: true, preload: "metadata", style: "display:block;width:100%;max-height:60vh;border-radius:14px;margin-bottom:14px" }) : null;
     let stage = "read", marks = null;
+    const link = new URL("osce.html", location.href);
+    link.search = new URLSearchParams({ s: key, room: code, station: x.id, role: examiner ? "candidate" : "examiner", r: reading, m: minutes });
+    const copy = button("Copy partner link", async () => {
+      try { await navigator.clipboard.writeText(link.href); copy.textContent = "Link copied"; }
+      catch { prompt("Copy this link", link.href); }
+    }, "btn");
+    const invite = creator ? [copy] : [];
+    const next = button("Next", () => answer(), "btn");
+    const caseBox = row("", ...(player ? [player] : []), text("p", x.about), next);
+    caseBox.hidden = true;
+    let joinedPartner = false;
     const result = () => {
       clearInterval(timer);
       const percent = Math.round((100 * marks.filter(Boolean).length) / (marks.length || 1));
@@ -183,13 +194,7 @@
         }
         return row("", text("p", i + 1 + ". " + item.q), ...(item.a ? [text("p", "Model answer: " + item.a)] : []), yes, " ", no);
       });
-      const link = new URL("osce.html", location.href);
-      link.search = new URLSearchParams({ s: key, room: code, station: x.id, r: reading, m: minutes });
-      const copy = button("Copy partner link", async () => {
-        try { await navigator.clipboard.writeText(link.href); copy.textContent = "Link copied"; }
-        catch { prompt("Copy this link", link.href); }
-      }, "btn");
-      show(el("h2", "You are the examiner"), copy, note, face, text("p", x.about), ...rows,
+      show(el("h2", "You are the examiner"), ...invite, note, face, text("p", x.about), ...rows,
         button("Finish and send result", () => {
           const left = picked.filter((p) => p === null).length;
           if (left && !confirm(left + " not marked. Count them as wrong?")) return;
@@ -199,11 +204,20 @@
         }, "btn"));
     };
     if (examiner) examine();
-    else show(el("h2", "You are the candidate"), face, ...(player ? [player] : []), text("p", x.about), button("Next", answer, "btn"), note);
+    else show(el("h2", "You are the candidate"), ...invite, note, face, caseBox);
     channel = db.channel("osce-duo-" + code);
     channel.on("broadcast", { event: "duo" }, ({ payload }) => {
+      if (payload.hello) send({ hi: true });
+      const partner = payload.hello || payload.hi;
+      // الممتحَن لا يرى الحالة ولا يبدأ وقت القراءة قبل اتصال المختبِر
+      if (partner && !examiner) {
+        note.textContent = "Connected. Your examiner will mark you.";
+        if (stage === "answer") send({ stage });
+        else if (!joinedPartner) { caseBox.hidden = false; if (reading && !video) startClock(reading, answer); }
+        joinedPartner = true;
+      }
       if (examiner) {
-        if (payload.hello) {
+        if (partner) {
           note.textContent = "Partner connected.";
           if (marks) send({ marks });
           else if (answering) send({ pause: paused });
@@ -216,14 +230,10 @@
       }
     }).subscribe((status) => {
       if (status === "SUBSCRIBED") {
-        note.textContent = examiner ? "Send the link to your partner." : "Connected. Your examiner will mark you.";
-        if (!examiner) { send({ hello: true }); if (stage === "answer") send({ stage }); }
-        else if (marks) send({ marks });
+        if (!joinedPartner) note.textContent = creator ? "Send the link to your partner." : "Waiting for your partner…";
+        send({ hello: true });
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") note.textContent = "Connection problem. Check your internet.";
     });
-    if (!examiner) {
-      if (reading && !video) startClock(reading, answer);
-    }
   }
   // مؤقت دائري يمكن إيقافه وتكملته
   const countdown = (ring, minutes, end, onPause) => {
@@ -358,7 +368,11 @@
       say("");
       $("run").replaceChildren(el("h2", "Before you start"), el("p", "Recommended: " + (player ? "questions " : "reading " + reading + " min, history ") + minutes + " min"),
         station.line, ...(player ? [] : [read.line]), button("Start", start, "btn"), " ",
-        button("👥 Study with a partner", () => duo(x, crypto.randomUUID().slice(0, 8), true, player ? 0 : Math.max(0, Number(read.input.value) || 0), Math.max(1, Number(station.input.value) || minutes)), "os-ghost"), " ", quit());
+        button("👥 Study with a partner", () => {
+          const open = (examiner) => duo(x, crypto.randomUUID().slice(0, 8), examiner, player ? 0 : Math.max(0, Number(read.input.value) || 0), Math.max(1, Number(station.input.value) || minutes), true);
+          $("run").replaceChildren(el("h2", "What is your role?"), button("I’m the candidate", () => open(false), "btn"), " ",
+            button("I’m the examiner", () => open(true), "btn"), " ", quit());
+        }, "os-ghost"), " ", quit());
       $("run").scrollIntoView();
     };
     const history0 = () => (reading ? read() : history());
@@ -373,6 +387,6 @@
   // فتح رابط الزميل
   const params = new URLSearchParams(location.search);
   const joined = list.find((x) => String(x.id) === params.get("station"));
-  if (params.get("room") && joined) duo(joined, params.get("room"), false, Number(params.get("r")) || 0, Number(params.get("m")) || 8);
+  if (params.get("room") && joined) duo(joined, params.get("room"), params.get("role") === "examiner", Number(params.get("r")) || 0, Number(params.get("m")) || 8, false);
 })();
 </script></body></html>
