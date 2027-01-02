@@ -7,7 +7,7 @@
 <div class="app"><aside aria-label="Main navigation">
 <a class="on" href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a href="profile.html">Profile</a></aside>
 <main><div class="edition-tag"><span></span> LAJNEH <b>STUDENT SPACE</b></div><h1 id="hello">Your progress</h1><p id="msg" role="status">Loading…</p>
-<div class="hero"><div class="hero-copy"><div class="hero-kicker">YOUR NEXT STEP STARTS HERE</div><h2>Ready for today’s questions?</h2><p>Small steps. Consistent practice. Stronger clinical thinking.</p><a class="btn" href="subjects.html">Start practising <span aria-hidden="true">↗</span></a></div><div class="hero-orbit" aria-hidden="true"><span> L </span></div></div>
+<div class="hero"><div class="hero-copy"><div class="hero-kicker">YOUR NEXT STEP STARTS HERE</div><h2>Ready for today’s questions?</h2><p>Small steps. Consistent practice. Stronger clinical thinking.</p><a class="btn" href="subjects.html">Start practising <span aria-hidden="true">↗</span></a></div><div class="hero-orbit" aria-hidden="true"><span id="me">&nbsp;</span></div></div>
 <div class="grid"><div class="box"><b id="answered">–</b>Questions answered</div><div class="box"><b id="accuracy">–</b>Accuracy</div>
 <div class="box"><b id="today">–</b>Answers today</div><div class="box"><b id="streak">–</b>Day streak</div></div>
 <div class="box courses-panel"><div class="section-kicker">KEEP THE MOMENTUM</div><h2>My courses</h2><div id="courses"></div></div>
@@ -18,9 +18,21 @@
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace("login.html");
   const name = session.user.user_metadata.full_name;
+  // First letter of the name shows until (or unless) the student's picture loads
+  const me = $("me");
+  me.textContent = (name || session.user.email || "S").trim().charAt(0).toUpperCase();
+  const showPhoto = (url) => {
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => Object.assign(me.style, {
+      backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "center",
+      color: "transparent", textShadow: "none" });
+    img.src = url;
+  };
   if (name) $("hello").textContent = "Welcome, " + name.split(" ")[0];
   const [{ data: s, error }, list, auth] = await Promise.all([
     db.rpc("dashboard_stats"), db.from("subjects").select("*"), db.auth.getUser()]);
+  showPhoto((auth.data?.user ?? session.user).user_metadata?.avatar_url);
   if (error || list.error) return say("Couldn't load your progress. Refresh to try again.");
   say("");
   $("answered").textContent = s.answered;
