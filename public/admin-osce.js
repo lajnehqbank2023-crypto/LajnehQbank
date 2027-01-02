@@ -40,7 +40,7 @@
       row.append(title, el("p", [SUBJECTS[s.subject], s.video ? "Video" : "Written case", s.type, s.yield + " yield", s.hidden ? "Hidden" : "Visible"].join(" | ")),
         button("Edit", "btn alt", () => {
           editing = s.id;
-          for (const k of ["subject", "type", "level", "yield", "title", "about", "task", "explanation"]) f[k].value = s[k];
+          for (const k of ["subject", "type", "reading", "minutes", "level", "yield", "title", "about", "task", "explanation"]) f[k].value = s[k];
           f.extra.value = s.extra.map((x) => x.q + " | " + x.a).join("\n");
           f.checklist.value = s.checklist.join("\n");
           f.hidden.checked = s.hidden;
@@ -79,7 +79,7 @@
     if (extra.some((x) => !x.q || !x.a)) return note("Each additional question needs this form: question | answer");
     const station = {
       extra, task: f.task.value.trim(), explanation: f.explanation.value.trim(),
-      subject: f.subject.value, type: f.type.value.trim(), level: Number(f.level.value), yield: f.yield.value,
+      subject: f.subject.value, minutes: Number(f.minutes.value), reading: Number(f.reading.value), type: f.type.value.trim(), level: Number(f.level.value), yield: f.yield.value,
       title: f.title.value.trim(), about: f.about.value.trim(), hidden: f.hidden.checked,
       checklist: f.checklist.value.split("\n").map((x) => x.trim()).filter(Boolean),
       video: "",
@@ -122,7 +122,7 @@
   const clean = (s) => String(s ?? "").trim();
   function toStation(s, n) {
     const station = {
-      subject: clean(s?.subject), type: clean(s?.type) || "History", level: Number(s?.level ?? 3), yield: clean(s?.yield) || "Medium",
+      subject: clean(s?.subject), type: clean(s?.type) || "History", level: Number(s?.level ?? 3), minutes: Number(s?.minutes ?? 8), reading: Number(s?.reading ?? 2), yield: clean(s?.yield) || "Medium",
       title: clean(s?.title), about: clean(s?.about), task: clean(s?.task), explanation: clean(s?.explanation), hidden: s?.hidden === true, video: clean(s?.video),
       checklist: Array.isArray(s?.checklist) ? s.checklist.map(clean).filter(Boolean) : [],
       extra: Array.isArray(s?.extra) ? s.extra.map((x) => ({ q: clean(x?.q), a: clean(x?.a) })) : [],
@@ -130,6 +130,8 @@
     const wrong = !Object.hasOwn(SUBJECTS, station.subject) ? "subject"
       : !station.title ? "title"
       : !Number.isInteger(station.level) || station.level < 1 || station.level > 5 ? "level"
+      : !Number.isInteger(station.minutes) || station.minutes < 1 || station.minutes > 60 ? "minutes"
+      : !Number.isInteger(station.reading) || station.reading < 0 || station.reading > 30 ? "reading"
       : !["High", "Medium", "Low"].includes(station.yield) ? "yield"
       : station.video && !station.video.startsWith("https://") ? "video"
       : !station.video && !station.checklist.length ? "checklist"
