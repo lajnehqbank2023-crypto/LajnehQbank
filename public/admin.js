@@ -109,6 +109,7 @@ async function fetchAll(id) {
 }
 
 async function loadRows() {
+  loadReports();
   const id = course();
   try { const data = id ? await fetchAll(id) : []; if (id !== course()) return; rows = data; }
   catch { return say("Couldn't load questions."); }
@@ -246,6 +247,32 @@ function questionRow(q, number) {
 }
 const node = (tag, cls, text = "") => Object.assign(el(tag, text), { className: cls, dir: "auto" });
 const letter = (i) => String.fromCharCode(65 + i);
+// Open reports from students, shown at the top of the admin page
+let reportsBox;
+async function loadReports() {
+  const { data, error } = await db.from("reports").select("id,note,created_at,questions(*)").eq("done", false).order("id", { ascending: false }).limit(100);
+  if (!reportsBox) {
+    reportsBox = node("details", "box");
+    (document.querySelector("main") ?? document.body).prepend(reportsBox);
+  }
+  if (error) return reportsBox.replaceChildren(el("summary", "⚠️ Reports couldn't be loaded: " + error.message));
+  const items = data.map((r) => {
+    const done = node("button", "btn", "✓ Resolved");
+    done.type = "button";
+    done.onclick = async () => {
+      done.disabled = true;
+      const { error } = await db.from("reports").update({ done: true }).eq("id", r.id);
+      if (fail(error)) return (done.disabled = false);
+      loadReports();
+    };
+    const item = node("div", "");
+    item.style.marginTop = "18px";
+    item.append(node("p", "", "📝 " + r.note + " (" + new Date(r.created_at).toLocaleDateString("en-GB") + ")"), card(r.questions), done);
+    return item;
+  });
+  reportsBox.replaceChildren(el("summary", "⚠️ Reported questions (" + data.length + ")"), ...items);
+}
+
 async function remove(q) {
   if (!confirm("Delete this question?")) return;
   const { data, error } = await db.from("questions").delete().eq("id", q.id).select("image,explanation");
