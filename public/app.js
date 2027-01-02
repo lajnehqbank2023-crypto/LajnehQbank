@@ -242,6 +242,29 @@ async function myCourses(data, cards) {
   return { bar, apply };
 }
 
+// Batch name shown beside each past-exam year, e.g. 2024: "اسم الدفعة"
+const BATCHES = {
+};
+
+const VACCINE_WORDS = /vaccin|immuni[sz]ation|مطعوم|مطاعيم|تطعيم|\b(BCG|MMR|DTaP|DPT|OPV|IPV|PCV(13)?)\b/i;
+
+// Jordan national immunisation schedule, from the course immunisation lecture (checked January 2027)
+const JO_SCHEDULE = `📊 جدول المطاعيم الوطني الأردني
+| العمر | المطاعيم |
+|---|---|
+| الشهر الأول | BCG |
+| شهرين (61 يوم) | DTaP-HBV-Hib (1)، IPV (1)، Rota (1)، **PCV13 (1)** |
+| 3 أشهر (91 يوم) | DTaP-HBV-Hib (2)، IPV (2)، Rota (2)، OPV (1) |
+| 4 أشهر (121 يوم) | DTaP-HBV-Hib (3)، IPV (3)، Rota (3)، OPV (2)، **PCV13 (2)** |
+| 9 أشهر (271 يوم) | Measles، OPV (3)، Vitamin A 100,000 IU |
+| 12 شهر | MMR (1)، **PCV13 (booster)**، Hepatitis A (1)، **Varicella (جرعة واحدة)** |
+| 18 شهر | MMR (2)، DTaP (booster)، OPV (booster)، Hepatitis A (2)، Vitamin A 200,000 IU |
+| 6 سنوات (الصف الأول) | Td، OPV |
+| 15 سنة (الصف العاشر) | Td |
+📝 PCV13 وVaricella لمواليد 1/1/2025 وما بعد (PCV13 من 20/9/2025، وVaricella من 9/5/2026).
+📚 المصادر
+محاضرة Immunization (البرنامج الوطني الأردني)؛ إعلان إدخال Varicella، وكالة بترا (2026).`;
+
 let latest;
 async function showQuestions(subject) {
   latest = subject.id;
@@ -584,7 +607,7 @@ async function showQuestions(subject) {
     b.append(Object.assign(el("b", percent + "%"), { style: "margin-inline-start:auto;padding-inline-start:12px" }));
   };
   const stem = (q) => [el("div", noStars(q.question)), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
-  const yearTag = (y) => Object.assign(el("span", String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
+  const yearTag = (y) => Object.assign(el("span", BATCHES[y] ? y + " · " + BATCHES[y] : String(y)), { style: "background:#f5b942;color:#1b1b1b;font-weight:700" });
   const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
   const noStars = (t) => String(t).replaceAll("**", "");
@@ -625,12 +648,16 @@ async function showQuestions(subject) {
 .xtable th,.xtable td{border:1px solid rgba(128,128,128,.4);padding:7px 10px;text-align:start;vertical-align:top}
 .xtable th{background:rgba(8,127,131,.14)}`), { id: "xstyle" }));
   function explain(q) {
-    if (!q.explanation) return [];
+    // Pediatric questions about vaccines also get the Jordanian schedule, even with no explanation of their own
+    const asked = JSON.stringify({ ...q, explanation: undefined });
+    const addSchedule = /p(a)?ediatric|أطفال/i.test(subject.name) && VACCINE_WORDS.test(asked);
+    const text = [q.explanation, addSchedule && JO_SCHEDULE].filter(Boolean).join("\n");
+    if (!text) return [];
     const body = make("div", "xbody");
     let section = body;
     let rows = [];
     const flush = () => { if (rows.length) section.append(table(rows)); rows = []; };
-    for (const line of q.explanation.split("\n").filter((l) => l.trim())) {
+    for (const line of text.split("\n").filter((l) => l.trim())) {
       if (line.trim().startsWith("|")) { rows.push(line.trim()); continue; }
       flush();
       if (line.trim().startsWith("↳")) continue; // sources are listed once, at the end
