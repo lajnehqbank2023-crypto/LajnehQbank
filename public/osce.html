@@ -69,8 +69,8 @@
       const mine = STATIONS.filter((x) => x.subject === id);
       const percent = mine.length ? Math.round((100 * mine.filter((x) => x.id in scores).length) / mine.length) : 0;
       const a = Object.assign(el("a", ""), { href: "osce.html?s=" + id, className: "os-card os-course" });
-      // صورة المادة: osce-medicine.jpg وهكذا، وإذا لم توجد يظهر الشعار
-      const img = Object.assign(el("img", ""), { alt: "", onerror: () => { img.onerror = null; img.src = "logo.png"; }, src: "osce-" + id + ".jpg" });
+      // صورة المادة من Supabase: images/osce/medicine.jpg وهكذا، وإذا لم توجد يظهر الشعار
+      const img = Object.assign(el("img", ""), { alt: "", onerror: () => { img.onerror = null; img.src = "logo.png"; }, src: db.storage.from("images").getPublicUrl("osce/" + id + ".jpg").data.publicUrl });
       const fill = el("i", ""), track = el("span", ""), bar = el("span", ""), info = el("span", "");
       fill.style.width = percent + "%";
       track.append(fill);
