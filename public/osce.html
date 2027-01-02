@@ -4,6 +4,15 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
 <style>
 [hidden]{display:none!important}
+.os-courses{display:grid;gap:14px}
+.os-course{flex-direction:row;align-items:center;gap:18px;padding:18px}
+.os-course img{width:72px;height:72px;flex:none;object-fit:cover;border-radius:16px;border:1px solid var(--line)}
+.os-info{flex:1;min-width:0;display:grid;gap:6px}
+.os-info h3{color:#ff7a1a}
+.os-info small{color:var(--muted)}
+.os-progress{display:flex;align-items:center;gap:16px;color:#ff7a1a;font-weight:700}
+.os-progress span:first-child{flex:1;height:9px;border-radius:999px;background:var(--line);overflow:hidden}
+.os-progress i{display:block;height:100%;border-radius:999px;background:#ff7a1a}
 .os-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .os-bar input,.os-bar select,.os-bar button,.os-card button,.os-ghost{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none}
 .os-bar input{flex:1 1 220px;cursor:text}
@@ -35,7 +44,7 @@
 <div class="app"><aside aria-label="Main navigation">
 <a href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a class="on" href="osce.html">OSCE</a><a href="profile.html">Profile</a></aside>
 <main><h1 id="title">OSCE</h1><p id="msg" role="status">Choose a subject.</p>
-<div id="osce" class="os-grid"></div>
+<div id="osce" class="os-courses"></div>
 <div id="board" hidden>
   <div class="os-bar"><input id="q" type="search" placeholder="Search by topic..." aria-label="Search by topic"><button id="random" type="button">Random station</button><button id="details" type="button">Hide details</button></div>
   <div class="os-bar"><select id="status" aria-label="Status"><option value="">Status</option><option value="done">Attempted</option><option value="new">Not attempted</option></select><select id="yield" aria-label="Yield"><option value="">Yield</option><option>High</option><option>Medium</option><option>Low</option></select><button id="onlySaved" type="button" aria-pressed="false">Saved only</button></div>
@@ -53,9 +62,23 @@
   if (error) return say("Couldn't load stations. Refresh to try again.");
   const key = new URLSearchParams(location.search).get("s");
   if (!Object.hasOwn(SUBJECTS, key)) {
+    // التقدم = نسبة الستيشنات التي حلها الطالب على هذا الجهاز
+    let scores = {};
+    try { scores = JSON.parse(localStorage.getItem("lajneh-osce-" + session.user.id))?.scores ?? {}; } catch {}
     for (const [id, name] of Object.entries(SUBJECTS)) {
-      const a = Object.assign(el("a", ""), { href: "osce.html?s=" + id, className: "os-card" });
-      a.append(el("h3", name), el("span", "Stations: " + STATIONS.filter((x) => x.subject === id).length));
+      const mine = STATIONS.filter((x) => x.subject === id);
+      const percent = mine.length ? Math.round((100 * mine.filter((x) => x.id in scores).length) / mine.length) : 0;
+      const a = Object.assign(el("a", ""), { href: "osce.html?s=" + id, className: "os-card os-course" });
+      // صورة المادة: osce-medicine.jpg وهكذا، وإذا لم توجد يظهر الشعار
+      const img = Object.assign(el("img", ""), { alt: "", onerror: () => { img.onerror = null; img.src = "logo.png"; }, src: "osce-" + id + ".jpg" });
+      const fill = el("i", ""), track = el("span", ""), bar = el("span", ""), info = el("span", "");
+      fill.style.width = percent + "%";
+      track.append(fill);
+      bar.className = "os-progress";
+      bar.append(track, el("span", percent + "%"));
+      info.className = "os-info";
+      info.append(el("h3", name), el("small", "Stations: " + mine.length), bar);
+      a.append(img, info);
       $("osce").append(a);
     }
     return;
