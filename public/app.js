@@ -364,7 +364,7 @@ async function showQuestions(subject) {
     const box = make("div", "", img, handle);
     box.style.cssText = "position:relative;width:fit-content;max-width:100%";
     const frame = make("div", "", box);
-    frame.style.cssText = "overflow-x:auto;max-width:100%;margin:12px 0";
+    frame.style.cssText = "overflow-x:auto;width:100%;min-width:0;max-width:100%;contain:inline-size;margin:12px 0";
     // From its own size up to three times the available width
     const resize = (width) => {
       const base = Math.min(frame.clientWidth, img.naturalWidth);
