@@ -4,16 +4,10 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
 <style>
 [hidden]{display:none!important}
-.os-wrap{display:flex;flex-wrap:wrap-reverse;gap:20px;align-items:flex-start}
-.os-main{flex:999 1 420px;min-width:0}
-.os-queue{flex:1 1 240px;position:sticky;top:12px;padding:20px;border-radius:22px;background:linear-gradient(160deg,#0b3a59,#061f33);color:#fff}
-.os-queue h2{margin-top:0}
-.os-queue li{margin:8px 0}
 .os-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.os-bar input,.os-bar select,.os-bar button,.os-queue input,.os-card button,.os-ghost{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none}
+.os-bar input,.os-bar select,.os-bar button,.os-card button,.os-ghost{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none}
 .os-bar input{flex:1 1 220px;cursor:text}
-.os-queue input{width:4.5em}
-.os-wrap button:focus-visible,.os-run button:focus-visible,a.os-card:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#board button:focus-visible,.os-run button:focus-visible,a.os-card:focus-visible,.os-card h3 button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .os-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:14px}
 .os-card{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;transition:border-color .2s,box-shadow .2s}
 .os-card:hover{border-color:var(--cyan);box-shadow:0 10px 28px #00000026}
@@ -21,7 +15,9 @@
 .os-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
 .os-yield{padding:2px 10px;border-radius:999px;background:#d99a2b26;color:#d99a2b}
 .os-foot{margin-top:auto;justify-content:space-between}
-.os-card .os-add{background:#0b3a59;color:#fff}
+#board .os-card{cursor:pointer}
+.os-card h3 button{all:unset;cursor:pointer}
+.os-run input[type=number]{font:inherit;width:5em;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)}
 .os-run{max-width:760px;margin:16px auto;padding:28px;border-radius:24px;text-align:start}
 .os-run label{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;cursor:pointer}
 .os-run label:has(:checked){border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent)}
@@ -40,15 +36,10 @@
 <a href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a class="on" href="osce.html">OSCE</a><a href="profile.html">Profile</a></aside>
 <main><h1 id="title">OSCE</h1><p id="msg" role="status">Choose a subject.</p>
 <div id="osce" class="os-grid"></div>
-<div id="board" class="os-wrap" hidden>
- <section class="os-main">
-  <div class="os-bar"><input id="q" type="search" placeholder="Search by topic..." aria-label="Search by topic"><button id="random" type="button">Add random</button><button id="details" type="button">Hide details</button></div>
-  <div class="os-bar"><select id="status" aria-label="Status"><option value="">Status</option><option value="done">Attempted</option><option value="new">Not attempted</option></select><select id="level" aria-label="Complexity"><option value="">Complexity</option></select><select id="type" aria-label="Station type"><option value="">Station type</option></select><select id="yield" aria-label="Yield"><option value="">Yield</option><option>High</option><option>Medium</option><option>Low</option></select><button id="onlySaved" type="button" aria-pressed="false">Saved only</button></div>
+<div id="board" hidden>
+  <div class="os-bar"><input id="q" type="search" placeholder="Search by topic..." aria-label="Search by topic"><button id="random" type="button">Random station</button><button id="details" type="button">Hide details</button></div>
+  <div class="os-bar"><select id="status" aria-label="Status"><option value="">Status</option><option value="done">Attempted</option><option value="new">Not attempted</option></select><select id="yield" aria-label="Yield"><option value="">Yield</option><option>High</option><option>Medium</option><option>Low</option></select><button id="onlySaved" type="button" aria-pressed="false">Saved only</button></div>
   <p id="count"></p><div id="cards" class="os-grid"></div>
- </section>
- <aside class="os-queue" aria-label="Station queue"><h2>Station queue</h2><ol id="queue"></ol><p id="empty">Use “Add to queue” or “Add random”.</p>
-  <p><label>Reading (min) <input id="read" type="number" min="0" value="2"></label></p><p><label>Station (min) <input id="length" type="number" min="1" value="8"></label></p>
-  <button id="start" class="btn" type="button" disabled>Start practice</button></aside>
 </div>
 <div id="run" class="box os-run" hidden></div>
 </main></div>
@@ -74,7 +65,7 @@
   let data = { scores: {}, marked: [] };
   try { data = JSON.parse(localStorage.getItem(store)) || data; } catch {}
   const keep = () => { try { localStorage.setItem(store, JSON.stringify(data)); } catch {} };
-  const list = STATIONS.filter((x) => x.subject === key), queue = [];
+  const list = STATIONS.filter((x) => x.subject === key);
   let details = true, onlySaved = false;
   const button = (text, onclick, cls = "") => Object.assign(el("button", text), { type: "button", onclick, className: cls });
   const row = (cls, ...kids) => { const d = Object.assign(el("div", ""), { className: cls }); d.append(...kids); return d; };
@@ -83,22 +74,17 @@
   $("title").after(Object.assign(el("a", "All OSCE subjects"), { href: "osce.html", className: "os-ghost" }));
   $("osce").hidden = true;
   $("board").hidden = false;
-  $("level").append(...[1, 2, 3, 4, 5].map((n) => new Option("Level " + n, n)));
-  $("type").append(...[...new Set(list.map((x) => x.type))].map((t) => new Option(t)));
-
-  const add = (x) => { if (!queue.includes(x)) queue.push(x); draw(); };
   function draw() {
     const text = $("q").value.trim().toLowerCase(), st = $("status").value;
     const found = list.filter((x) => x.title.toLowerCase().includes(text)
       && (!st || (st === "done") === (x.id in data.scores))
-      && (!$("level").value || x.level === Number($("level").value))
-      && (!$("type").value || x.type === $("type").value)
       && (!$("yield").value || x.yield === $("yield").value)
       && (!onlySaved || data.marked.includes(x.id)));
     $("count").textContent = found.length ? "Stations: " + found.length : "No stations match.";
     $("cards").replaceChildren(...found.map((x) => {
       const on = data.marked.includes(x.id), done = x.id in data.scores;
-      const mark = button(on ? "★ Saved" : "☆ Save", () => {
+      const mark = button(on ? "★ Saved" : "☆ Save", (e) => {
+        e.stopPropagation();
         data.marked = on ? data.marked.filter((i) => i !== x.id) : [...data.marked, x.id];
         keep(); draw();
       });
@@ -106,18 +92,14 @@
       about.hidden = !details;
       const status = el("span", done ? "✓ Attempted · " + data.scores[x.id] + "%" : "Not attempted");
       status.style.color = done ? "#16a34a" : "#dc2626";
-      const plus = button(queue.includes(x) ? "✓ In queue" : "+ Add to queue", () => add(x), "os-add");
-      return row("os-card",
-        row("os-row", el("span", x.video ? "▶ Video · " + x.type : x.type), el("span", "●".repeat(x.level) + "○".repeat(5 - x.level)), Object.assign(el("span", x.yield + " yield"), { className: "os-yield" }), mark),
-        el("h3", x.title), about, row("os-row os-foot", status, plus));
+      const heading = el("h3", "");
+      heading.append(button(x.title, null));
+      const card = row("os-card",
+        row("os-row", ...(x.video ? [el("span", "▶ Video")] : []), Object.assign(el("span", x.yield + " yield"), { className: "os-yield" }), mark),
+        heading, about, row("os-row os-foot", status, el("span", "Recommended: " + (x.minutes ?? 8) + " min")));
+      card.onclick = () => practise(x);
+      return card;
     }));
-    $("queue").replaceChildren(...queue.map((x, i) => {
-      const li = el("li", x.title + " ");
-      li.append(button("✕", () => { queue.splice(i, 1); draw(); }));
-      return li;
-    }));
-    $("empty").hidden = queue.length > 0;
-    $("start").disabled = !queue.length;
   }
 
   let timer;
@@ -151,9 +133,8 @@
   };
   const leave = () => { clearInterval(timer); $("run").replaceChildren(); $("run").hidden = true; $("board").hidden = false; draw(); };
   // السؤال ← أخذ القصة ← الأسئلة التي سألها ← أسئلة إضافية ← التقييم والشرح
-  function practise() {
-    const x = queue[0];
-    if (!x) return leave();
+  function practise(x) {
+    let reading = x.reading ?? 2, minutes = x.minutes ?? 8;
     $("board").hidden = true;
     $("run").hidden = false;
     const extra = x.extra ?? [];
@@ -181,12 +162,12 @@
     const read = () => {
       const face = clock();
       screen("Question", face, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
-      countdown(face.firstChild, Math.max(0, Number($("read").value) || 0), history);
+      countdown(face.firstChild, reading, history);
     };
     const history = () => {
       const face = clock();
       screen("History", face, text("h2", x.task || "Take a history from the patient."), text("p", x.about), button("Next", asked, "btn"), " ", quit());
-      countdown(face.firstChild, Number($("length").value) || 8, asked);
+      countdown(face.firstChild, minutes, asked);
     };
     const asked = () => {
       clearInterval(timer);
@@ -209,7 +190,7 @@
         swap.textContent = film.hidden ? "▶ Watch the video again" : "Back to questions";
       }, "os-ghost");
       screen("Questions", face, film, form, swap, " ", button("Finish", result, "btn"), " ", quit());
-      countdown(face.firstChild, Number($("length").value) || 8, result);
+      countdown(face.firstChild, minutes, result);
     };
     const result = () => {
       clearInterval(timer);
@@ -227,24 +208,41 @@
       };
       marks.forEach((m) => (m.box.onchange = grade));
       grade();
-      queue.shift();
       screen("Result", el("h2", "Your result"), score, detail,
         ...(player ? [player] : [el("h3", "History questions")]),
         ...checklist.map((item, i) => text("p", (boxes[i].box.checked ? "✅ " : "❌ Missed: ") + item)),
         ...(extra.length ? [el("h3", player ? "Questions" : "Additional questions"), el("p", "Compare your answers, then tick the correct ones.")] : []),
         ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), text("p", "Your answer: " + (inputs[i].value.trim() || "No answer")), text("p", "Model answer: " + e.a), marks[i].wrap]),
         ...(x.explanation ? [el("h3", "Case explanation"), text("p", x.explanation)] : []),
-        button(queue.length ? "Next station" : "Back to stations", practise, "btn"));
+        button("Back to stations", leave, "btn"));
     };
-    if (player) watch();
-    else read();
+    // الطالب يختار الوقت قبل البدء
+    const setup = () => {
+      const field = (label, value, min) => {
+        const wrap = el("p", label + " "), input = Object.assign(el("input", ""), { type: "number", min, value });
+        const line = el("label", "");
+        line.append(wrap, input);
+        return { line, input };
+      };
+      const station = field(player ? "Questions time (min)" : "History time (min)", minutes, 1), read = field("Reading time (min)", reading, 0);
+      const start = () => {
+        minutes = Math.max(1, Number(station.input.value) || minutes);
+        reading = Math.max(0, Number(read.input.value) || 0);
+        (player ? watch : history0)();
+      };
+      say("");
+      $("run").replaceChildren(text("h2", x.title), el("p", "Recommended: " + (player ? "questions " : "reading " + reading + " min, history ") + minutes + " min"),
+        station.line, ...(player ? [] : [read.line]), button("Start", start, "btn"), " ", quit());
+      $("run").scrollIntoView();
+    };
+    const history0 = () => (reading ? read() : history());
+    setup();
   }
 
-  for (const id of ["q", "status", "level", "type", "yield"]) $(id).oninput = draw;
-  $("random").onclick = () => { const rest = list.filter((x) => !queue.includes(x)); if (rest.length) add(rest[Math.floor(Math.random() * rest.length)]); };
+  for (const id of ["q", "status", "yield"]) $(id).oninput = draw;
+  $("random").onclick = () => { if (list.length) practise(list[Math.floor(Math.random() * list.length)]); };
   $("details").onclick = () => { details = !details; $("details").textContent = details ? "Hide details" : "Show details"; draw(); };
   $("onlySaved").onclick = () => { onlySaved = !onlySaved; $("onlySaved").setAttribute("aria-pressed", onlySaved); $("onlySaved").textContent = onlySaved ? "★ Saved only" : "Saved only"; draw(); };
-  $("start").onclick = practise;
   draw();
 })();
 </script></body></html>
