@@ -813,6 +813,15 @@ $("copyPrompt").onclick = async () => {
     const next = Math.max(pictures, pediatric ? (await fetchAll(c.id)).length : 0, ...(await usedNumbers(c.id))) + 1;
     const text = "IMPORTANT: start numbering the new pictures from " + next + " (details at the end).\n\n" + (await res.text()) + `
 
+EXPLANATION STYLE (adds to the explanation rules above and replaces any fixed box routine)
+- Do not give every question the same shape. Use only the boxes that help this question, and skip the rest. Keep 📚 Sources last.
+- Three extra one-line callouts may go anywhere inside the explanation. Each is one whole line:
+  "📝 ..." a short note
+  "🚨 ..." an important alert or exam trap
+  "📌 ..." one key sentence shown in large text
+- Use them only when they add something: at most 2 callouts per question and at most one 📌. Many questions need none.
+- Use ⚠️ only for a real confusion, not in every question.
+
 PICTURE NUMBERING (this replaces every earlier instruction about the "image" format)
 - This conversion is for the course "${c.name}"${c.level ? " (level " + c.level + ")" : ""}. Use exactly that as the course name.
 - Number the pictures in order, starting from ${next}. Numbers go on across batches and files of this conversion.
