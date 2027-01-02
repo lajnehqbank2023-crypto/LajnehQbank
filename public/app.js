@@ -20,7 +20,17 @@ document.querySelector("#auth")?.before(toggle, " ");
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
-const say = (text) => ($("msg").textContent = text);
+const say = (text) => {
+  $("msg").textContent = text;
+  $("msg").classList.toggle("loading", text.startsWith("Loading"));
+};
+// "Loading…" messages sit in the middle of the screen, with a spinner
+document.head.append(el("style", `
+  #msg.loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 50; margin: 0; width: max-content; max-width: 90vw; text-align: center; pointer-events: none; }
+  #msg.loading::before { content: ""; display: block; width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 50%; border: 4px solid rgba(128,128,128,.3); border-top-color: #0891b2; animation: spin-load .8s linear infinite; }
+  @keyframes spin-load { to { transform: rotate(360deg); } }
+`));
+if ($("msg")?.textContent.startsWith("Loading")) $("msg").classList.add("loading");
 
 // OSCE link under "My courses" in the side menu of every student page
 const coursesLink = document.querySelector('aside a[href="subjects.html"]');
