@@ -611,8 +611,8 @@ async function showQuestions(subject) {
   const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
   const noStars = (t) => String(t).replaceAll("**", "");
-  const inline = (text) => text.split(/(\*\*.+?\*\*|==.+?==)/).map((t) =>
-    /^\*\*.+\*\*$/.test(t) ? make("b", "", ...inline(t.slice(2, -2))) : /^==.+==$/.test(t) ? make("mark", "", ...inline(t.slice(2, -2))) : noStars(t));
+  const inline = (text) => text.split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((t) =>
+    /^\*\*.+\*\*$/.test(t) ? make("b", "", ...inline(t.slice(2, -2))) : /^==.+==$/.test(t) ? make("mark", "", ...inline(t.slice(2, -2))) : /^`[^`]+`$/.test(t) ? el("code", t.slice(1, -1)) : noStars(t));
   const rich = (tag, cls, text) => make(tag, cls, ...inline(text));
   // Lines like "| a | b |" become a table; the first row is the header
   const table = (rows) => {
@@ -621,7 +621,7 @@ async function showQuestions(subject) {
     return make("div", "xtable", make("table", "", ...cells.map((r, i) => make("tr", "", ...r.map((c) => rich(i ? "td" : "th", "", c))))));
   };
   // Lines that start with one of these emojis open a coloured section
-  const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
+  const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src", "🧬": "con", "🩺": "con", "🔬": "con", "💊": "ok" };
   const CALLOUTS = { "📝": "note", "🚨": "alert", "📌": "big" };
   if (!document.getElementById("xstyle")) document.head.append(Object.assign(el("style", `
 .xsec.warn{border:2px solid rgba(220,38,38,.75)!important;border-inline-start:7px solid #b91c1c!important;background:linear-gradient(135deg,rgba(220,38,38,.42),rgba(190,18,60,.24))!important;color:inherit!important;border-radius:12px;padding:14px 18px;margin:10px 7px;box-sizing:border-box;font-size:1.18rem;font-weight:700;animation:xpulse 1.8s ease-in-out infinite}
@@ -642,6 +642,9 @@ async function showQuestions(subject) {
 .xbody p,.xbody li{font-size:inherit!important;line-height:inherit!important;margin:6px 0;opacity:1!important}
 .xbody .xsec:not(.src) h4{font-size:1.1rem!important;font-weight:700;margin:0 0 6px}
 .xbody .xtable table{font-size:1rem;line-height:1.6}
+.xbody ul{margin:6px 0;padding-inline-start:22px}
+.xbody h5{font-size:1rem;margin:12px 0 4px;opacity:.8}
+.xbody code{font:inherit;font-weight:700;font-size:.92em;color:#0891b2;background:rgba(8,145,178,.12);border:1px solid rgba(8,145,178,.35);border-radius:6px;padding:0 6px}
 .xbody mark{background:#fde68a;color:#1b1b1b;border-radius:3px;padding:0 3px}
 .xtable{overflow-x:auto;margin:10px 0}
 .xtable table{border-collapse:collapse;width:100%;font-size:.9rem}
@@ -667,6 +670,15 @@ async function showQuestions(subject) {
         continue;
       }
       if (/^\[img:\d+/.test(line.trim())) continue; // not uploaded yet
+      // "### " is a sub-heading, "- " is a bullet
+      const sub = line.trim().match(/^###\s+(.*)$/);
+      if (sub) { section.append(rich("h5", "", sub[1])); continue; }
+      const bullet = line.trim().match(/^[-•]\s+(.*)$/);
+      if (bullet) {
+        if (section.lastElementChild?.tagName !== "UL") section.append(make("ul", ""));
+        section.lastElementChild.append(rich("li", "", bullet[1]));
+        continue;
+      }
       // One-line callouts: they stay inside the current section
       const call = CALLOUTS[Array.from(line.trim())[0]];
       if (call) {
