@@ -919,39 +919,55 @@ async function showQuestions(subject) {
 // A platform appears once its link is filled in
 const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.facebook.com/medicine.surgery.mutah", YouTube: "https://www.youtube.com/@medicinesurgerymutah", Instagram: "", Telegram: "" };
 (() => {
+  // App icons come from the Simple Icons set; the website gets a plain globe
+  const globe = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>');
+  const icon = (name) => (name === "Website" ? globe : `https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/${name.toLowerCase()}.svg`);
   const style = el("style", `
-footer.site-footer{margin:32px 0 0;padding:28px 20px 14px;text-align:center;line-height:1.6;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
-.site-footer .in{display:flex;flex-direction:column;align-items:center;gap:18px}
-.site-footer .about{display:flex;flex-direction:column;align-items:center;gap:10px}
-.site-footer img{width:60px;height:60px;object-fit:contain}
-.site-footer p{margin:0;max-width:26rem}
-.site-footer .about p{color:var(--ink);font-weight:700;font-size:1rem;text-wrap:balance}
-.site-footer h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.site-footer ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px}
+footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6}
+.site-footer .in{max-width:900px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px 24px;align-items:start}
+.site-footer .about{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.site-footer .about img{width:72px;height:72px;object-fit:contain}
+.site-footer p{margin:0}
+.site-footer .about p{max-width:22rem;color:var(--ink);font-weight:700;text-wrap:balance}
+.site-footer h2{margin:0 0 10px;font-size:1rem;color:var(--ink)}
+.site-footer ul{margin:0;padding:0;list-style:none}
+.site-footer .pages{display:grid;gap:6px}
 .site-footer a{color:var(--muted);text-decoration:none;font-weight:500}
-.site-footer a[href]:hover{color:var(--cyan)}
-.site-footer .social{gap:10px}
-.site-footer .social a{display:block;min-width:6.5rem;padding:6px 14px;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
-.site-footer .copy{max-width:1160px;margin:20px auto 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8rem}`);
-  const list = (title, links, cls) => {
-    const column = el("div", ""), ul = Object.assign(el("ul", ""), { className: cls });
-    ul.append(...links.map(([text, href]) => {
-      const a = el("a", text), li = el("li", "");
-      if (href) a.href = href;
-      if (href.startsWith("https://")) Object.assign(a, { target: "_blank", rel: "noopener" });
-      li.append(a);
-      return li;
-    }));
-    column.append(el("h2", title), ul);
-    return column;
+.site-footer .pages a:hover{color:var(--cyan)}
+.site-footer .follow{grid-column:1/-1;text-align:center}
+.site-footer .social{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.site-footer .social a{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;color:var(--ink)}
+.site-footer .social a:hover{color:var(--cyan);border-color:var(--cyan)}
+.site-footer .social i{width:22px;height:22px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+.site-footer .copy{max-width:900px;margin:22px auto 0;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.8rem}`);
+  const link = (href, ...kids) => {
+    const a = el("a", "");
+    a.href = href;
+    if (href.startsWith("https://")) Object.assign(a, { target: "_blank", rel: "noopener" });
+    a.append(...kids);
+    return a;
+  };
+  const section = (cls, title, listCls, links) => {
+    const box = Object.assign(el("div", ""), { className: cls }), ul = Object.assign(el("ul", ""), { className: listCls });
+    ul.append(...links.map((a) => { const li = el("li", ""); li.append(a); return li; }));
+    box.append(el("h2", title), ul);
+    return box;
   };
   const about = Object.assign(el("div", ""), { className: "about" });
   about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
     el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."));
+  const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]]
+    .map(([text, href]) => link(href, text));
+  const social = Object.entries(SOCIAL).filter(([, href]) => href).map(([name, href]) => {
+    const i = el("i", "");
+    i.style.setProperty("--icon", `url("${icon(name).replaceAll('"', "%22")}")`);
+    const a = link(href, i);
+    a.title = name;
+    a.setAttribute("aria-label", name);
+    return a;
+  });
   const inner = Object.assign(el("div", ""), { className: "in" });
-  inner.append(about,
-    list("Pages", [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]], "pages"),
-    list("Follow us", Object.entries(SOCIAL).filter(([, href]) => href), "social"));
+  inner.append(about, section("links", "Quick links", "pages", pages), section("follow", "Follow us", "social", social));
   const footer = Object.assign(el("footer", ""), { className: "site-footer" });
   footer.append(inner, Object.assign(el("p", "© " + new Date().getFullYear() + " Lajneh"), { className: "copy" }));
   document.querySelector("body > footer")?.remove();
