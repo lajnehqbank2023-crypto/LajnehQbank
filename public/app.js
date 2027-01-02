@@ -927,13 +927,14 @@ footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel
 .site-footer .in,.site-footer .bottom{max-width:1100px;margin:0 auto}
 .site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 24px;align-items:start}
 .site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-.site-footer .about img{width:64px;height:64px;object-fit:contain}
+.site-footer .about img{width:64px;height:64px;object-fit:contain;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:filter .45s ease,transform .45s ease}
+.site-footer .about img.lit{filter:sepia(1) saturate(4) hue-rotate(145deg) drop-shadow(0 0 10px rgba(8,145,178,.6));transform:scale(1.08)}
 .site-footer p{margin:0}
 .site-footer .about p{max-width:24rem}
 .site-footer .about .team{color:var(--ink);font-weight:700}
-.site-footer .count{margin-top:6px;padding:10px 16px;border:1px solid var(--line);border-radius:12px}
+.site-footer .count{display:flex;flex-direction:column;margin-top:10px;line-height:1.2}
 .site-footer .count[hidden]{display:none}
-.site-footer .count b{margin-right:8px;font-size:1.5rem;color:var(--cyan);font-variant-numeric:tabular-nums}
+.site-footer .count b{font-size:2.4rem;font-weight:700;color:var(--cyan);font-variant-numeric:tabular-nums}
 .site-footer h2{margin:0 0 12px;font-size:1rem;color:var(--ink)}
 .site-footer ul{margin:0;padding:0;list-style:none}
 .site-footer .pages{display:grid;gap:8px}
@@ -965,12 +966,22 @@ footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel
     Object.assign(el("p", "Practise questions, save the ones that matter and follow your progress, one day at a time. Made by students, for students."), { className: "more" }));
   // Live total of published questions; stays hidden if it can't be read
   const total = el("b", ""), count = Object.assign(el("p", ""), { className: "count", hidden: true });
-  count.append(total, "questions and counting");
+  count.append(total, el("span", "Questions"));
   about.append(count);
+  // Tapping the footer logo lights it up for a moment
+  const logo = about.querySelector("img");
+  let fade;
+  logo.onclick = () => {
+    logo.classList.add("lit");
+    clearTimeout(fade);
+    fade = setTimeout(() => logo.classList.remove("lit"), 1200);
+  };
   const refresh = async () => {
     const { data, error } = await db.rpc("question_count");
     if (error || data == null) return;
-    total.textContent = Number(data).toLocaleString("en");
+    // Rounded down to the nearest hundred, so the "+" is always true
+    const n = Number(data);
+    total.textContent = (n < 100 ? n : Math.floor(n / 100) * 100).toLocaleString("en") + "+";
     count.hidden = false;
   };
   refresh();
