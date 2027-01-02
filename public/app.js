@@ -245,10 +245,11 @@ async function showQuestions(subject) {
       if (page.data.length < 1000) return { data };
     }
   };
-  const [qs, at, who] = await Promise.all([
+  const [qs, at, who, sv] = await Promise.all([
     readAll(() => db.from("questions").select("*").eq("subject_id", subject.id).order("id")),
     readAll(() => db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false })),
     db.auth.getUser(),
+    readAll(() => db.from("saved_questions").select("question_id").order("question_id")),
   ]);
   if (latest !== subject.id) return;
   if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
@@ -264,6 +265,8 @@ async function showQuestions(subject) {
   for (const r of counts ?? []) tally(r.question_id, r.choice, Number(r.n));
   // Optional features the student turns on from the profile page
   const canStrike = !!who.data?.user?.user_metadata?.strike;
+  // Questions this student bookmarked; an error here must not stop the quiz
+  const saved = new Set((sv.data ?? []).map((r) => r.question_id));
   const canDraw = !!who.data?.user?.user_metadata?.draw;
   let pen = false; // drawing mode, kept while moving between questions
   // Pen layer over a question. Strokes stay in this browser only, measured against the width so they scale with it
@@ -407,7 +410,7 @@ async function showQuestions(subject) {
   const state = { progress: "all", mode: "study", count: 10 };
   const topics = [...new Set(all.map((q) => q.topic).filter(Boolean))].sort();
   const chosen = new Set(topics);
-  const progress = { all: () => true, unsolved: (q) => !last.has(q.id), incorrect: (q) => last.get(q.id) === false, correct: (q) => last.get(q.id) === true };
+  const progress = { all: () => true, saved: (q) => saved.has(q.id), unsolved: (q) => !last.has(q.id), incorrect: (q) => last.get(q.id) === false, correct: (q) => last.get(q.id) === true };
   const fits = (q) => inExam(q) && progress[state.progress](q);
   setup();
 
@@ -543,7 +546,7 @@ async function showQuestions(subject) {
       el("h2", "Build your test"), make("p", "coursename", subject.name),
       ...(exams.length ? [part("Exam", make("div", "options-grid", ...examCards))] : []),
       ...(years.length ? [part("Year", make("div", "options-grid", ...yearCards))] : []),
-      part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"]], update)),
+      part("Your progress", options("progress", [["all", "All"], ["unsolved", "Unsolved"], ["incorrect", "Incorrect"], ["correct", "Correct"], ["saved", "Saved"]], update)),
       ...(rows.length ? [make("section", "part subjects", make("div", "parthead", el("h3", "Subjects"), toggle), ...topicRows())] : []),
       part("Number of questions", make("div", "countrow", number, presets), available),
       part("Test mode", options("mode", [["study", "Study mode", "See the answer and explanation after each question"], ["exam", "Exam mode", "Answer everything, then see your result"], ["browse", "Browse mode", "Read questions with their answers"]], update)),
@@ -788,6 +791,21 @@ async function showQuestions(subject) {
         report.disabled = !error;
         say(error ? "Couldn't send your report. Try again." : "Report sent. Thank you.");
       });
+      const label = () => (saved.has(q.id) ? "★ Saved" : "☆ Save");
+      const keep = button("chip", label(), async () => {
+        const on = !saved.has(q.id);
+        keep.disabled = true;
+        const { error } = on
+          ? await db.from("saved_questions").upsert({ question_id: q.id }, { onConflict: "user_id,question_id", ignoreDuplicates: true })
+          : await db.from("saved_questions").delete().eq("question_id", q.id);
+        keep.disabled = false;
+        if (error) return say("Couldn't update your saved questions. Try again.");
+        on ? saved.add(q.id) : saved.delete(q.id);
+        keep.textContent = label();
+        keep.setAttribute("aria-pressed", on);
+        say(on ? "Question saved." : "Removed from saved.");
+      });
+      keep.setAttribute("aria-pressed", saved.has(q.id));
       const prev = button("btn alt", "Previous", () => go(i - 1));
       prev.disabled = !i;
       const next = button("btn", i === list.length - 1 ? "Finish" : "Next question", () => (i === list.length - 1 ? ask() : go(i + 1)));
@@ -813,7 +831,7 @@ async function showQuestions(subject) {
         make("div", "topline", el("span", "Question " + (i + 1) + " of " + list.length), el("span", study ? "📖 Study mode" : "⏱ Exam mode")),
         bar,
         make("div", "run",
-          make("div", "card", make("div", "qhead", tags(q), make("div", "", flag, " ", report)), ...(canDraw ? drawable(q, [...stem(q), ...body]) : [...stem(q), ...body]), make("div", "qnav", prev, next)),
+          make("div", "card", make("div", "qhead", tags(q), make("div", "", keep, " ", flag, " ", report)), ...(canDraw ? drawable(q, [...stem(q), ...body]) : [...stem(q), ...body]), make("div", "qnav", prev, next)),
           make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
             legend(study, flags.size), ...side)),
         button("chip", "End session", setup));
