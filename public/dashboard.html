@@ -2,12 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Track your study progress and continue practising with Lajneh."><meta name="theme-color" content="#081b2b">
 <title>Lajneh | Student Dashboard</title><link rel="icon" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
-</head><body class="student">
+<style>
+body.student .hero{display:flex;align-items:center;justify-content:space-between;gap:16px}
+body.student .hero .hero-copy{flex:1;min-width:0}
+body.student .hero .hero-avatar{flex:none;width:clamp(96px,26vw,180px);aspect-ratio:1;border-radius:50%;border:4px solid rgba(255,255,255,.85);background:#16405f center/cover no-repeat;color:#fff;display:grid;place-items:center;font-size:clamp(40px,11vw,76px);font-weight:700;line-height:1}
+</style></head><body class="student">
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a><a href="login.html" id="auth">Login</a></span></nav>
 <div class="app"><aside aria-label="Main navigation">
 <a class="on" href="dashboard.html">Dashboard</a><a href="subjects.html">My courses</a><a href="profile.html">Profile</a></aside>
 <main><div class="edition-tag"><span></span> LAJNEH <b>STUDENT SPACE</b></div><h1 id="hello">Your progress</h1><p id="msg" role="status">Loading…</p>
-<div class="hero"><div class="hero-copy"><div class="hero-kicker">YOUR NEXT STEP STARTS HERE</div><h2>Ready for today’s questions?</h2><p>Small steps. Consistent practice. Stronger clinical thinking.</p><a class="btn" href="subjects.html">Start practising <span aria-hidden="true">↗</span></a></div><div class="hero-orbit" aria-hidden="true"><span id="me">&nbsp;</span></div></div>
+<div class="hero"><div class="hero-copy"><div class="hero-kicker">YOUR NEXT STEP STARTS HERE</div><h2>Ready for today’s questions?</h2><p>Small steps. Consistent practice. Stronger clinical thinking.</p><a class="btn" href="subjects.html">Start practising <span aria-hidden="true">↗</span></a></div><div id="me" class="hero-avatar" aria-hidden="true"></div></div>
 <div class="grid"><div class="box"><b id="answered">–</b>Questions answered</div><div class="box"><b id="accuracy">–</b>Accuracy</div>
 <div class="box"><b id="today">–</b>Answers today</div><div class="box"><b id="streak">–</b>Day streak</div></div>
 <div class="box courses-panel"><div class="section-kicker">KEEP THE MOMENTUM</div><h2>My courses</h2><div id="courses"></div></div>
@@ -24,9 +28,10 @@
   const showPhoto = (url) => {
     if (!url) return;
     const img = new Image();
-    img.onload = () => Object.assign(me.style, {
-      backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "center",
-      color: "transparent", textShadow: "none" });
+    img.onload = () => {
+      me.textContent = ""; // the picture replaces the letter completely
+      me.style.backgroundImage = `url("${url}")`;
+    };
     img.src = url;
   };
   if (name) $("hello").textContent = "Welcome, " + name.split(" ")[0];
