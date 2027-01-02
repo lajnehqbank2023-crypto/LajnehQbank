@@ -507,12 +507,16 @@ async function showQuestions(subject) {
   };
   // Lines that start with one of these emojis open a coloured section
   const KINDS = { "⚠": "warn", "📖": "con", "✅": "ok", "❌": "bad", "📊": "tbl", "🧠": "mne", "🎯": "key", "💡": "pearl", "📚": "src" };
+  const CALLOUTS = { "📝": "note", "🚨": "alert", "📌": "big" };
   if (!document.getElementById("xstyle")) document.head.append(Object.assign(el("style", `
-.xsec.warn{border:2px solid #7f0000!important;background:#b80000!important;color:#fff!important;border-radius:10px;padding:12px 16px;width:100%;box-sizing:border-box;font-weight:600;animation:xpulse 1.8s ease-in-out infinite}
-.xsec.warn *{color:#fff!important}
-.xsec.warn mark{color:#1b1b1b!important}
-@keyframes xpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,0,0,.6)}50%{box-shadow:0 0 0 7px rgba(220,0,0,0)}}
-@media (prefers-reduced-motion:reduce){.xsec.warn{animation:none}}
+.xsec.warn{border:0!important;border-inline-start:5px solid #dc2626!important;background:linear-gradient(135deg,rgba(220,38,38,.20),rgba(244,63,94,.09) 55%,rgba(220,38,38,.02))!important;color:inherit!important;border-radius:12px;padding:12px 16px;width:100%;box-sizing:border-box}
+.xsec.warn h4{display:flex;align-items:center;gap:9px;color:#dc2626!important;background:none!important}
+.xsec.warn h4::before{content:"!";flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#f43f5e,#b91c1c);color:#fff;font-weight:700;font-size:.95rem}
+.xcall{margin:12px 0;padding:10px 14px;border-radius:12px;border-inline-start:5px solid}
+.xbody .xcall p{margin:0}
+.xcall.note{border-color:#3b82f6;background:linear-gradient(135deg,rgba(59,130,246,.18),rgba(59,130,246,.04))}
+.xcall.alert{border-color:#f97316;background:linear-gradient(135deg,rgba(249,115,22,.20),rgba(249,115,22,.04))}
+.xbody .xbig{margin:16px 0;text-align:center;font-size:1.35rem!important;line-height:1.6!important;font-weight:700;color:#8b5cf6}
 .xsec.src{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin:14px 0 0!important;font-size:.72rem;line-height:1.5;opacity:.55}
 .xsec.src h4{font-size:inherit!important;margin:0!important;color:inherit!important;background:none!important}
 .xbody .xsec.src p{margin:0!important;font-size:inherit!important;opacity:1}
@@ -541,6 +545,13 @@ async function showQuestions(subject) {
         continue;
       }
       if (/^\[img:\d+/.test(line.trim())) continue; // not uploaded yet
+      // One-line callouts: they stay inside the current section
+      const call = CALLOUTS[Array.from(line.trim())[0]];
+      if (call) {
+        const text = line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "");
+        section.append(call === "big" ? rich("p", "xbig", text) : make("div", "xcall " + call, rich("p", "", (call === "note" ? "📝 " : "🚨 ") + text)));
+        continue;
+      }
       const kind = KINDS[Array.from(line.trim())[0]];
       if (kind) {
         section = make("section", "xsec " + kind, rich("h4", "", line.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")));
