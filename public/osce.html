@@ -108,7 +108,7 @@
       status.style.color = done ? "#16a34a" : "#dc2626";
       const plus = button(queue.includes(x) ? "✓ In queue" : "+ Add to queue", () => add(x), "os-add");
       return row("os-card",
-        row("os-row", el("span", x.type), el("span", "●".repeat(x.level) + "○".repeat(5 - x.level)), Object.assign(el("span", x.yield + " yield"), { className: "os-yield" }), mark),
+        row("os-row", el("span", x.video ? "▶ Video · " + x.type : x.type), el("span", "●".repeat(x.level) + "○".repeat(5 - x.level)), Object.assign(el("span", x.yield + " yield"), { className: "os-yield" }), mark),
         el("h3", x.title), about, row("os-row os-foot", status, plus));
     }));
     $("queue").replaceChildren(...queue.map((x, i) => {
@@ -149,7 +149,7 @@
     timer = setInterval(tick, 250);
     tick();
   };
-  const leave = () => { clearInterval(timer); $("run").hidden = true; $("board").hidden = false; draw(); };
+  const leave = () => { clearInterval(timer); $("run").replaceChildren(); $("run").hidden = true; $("board").hidden = false; draw(); };
   // السؤال ← أخذ القصة ← الأسئلة التي سألها ← أسئلة إضافية ← التقييم والشرح
   function practise() {
     const x = queue[0];
@@ -157,6 +157,9 @@
     $("board").hidden = true;
     $("run").hidden = false;
     const extra = x.extra ?? [];
+    // ستيشن الفيديو: فيديو ← الأسئلة ← النتيجة
+    const player = x.video ? Object.assign(el("video", ""), { src: x.video, controls: true, playsInline: true, preload: "metadata", style: "display:block;width:100%;max-height:60vh;border-radius:14px;background:#000;margin-bottom:14px" }) : null;
+    const checklist = player ? [] : x.checklist;
     const clock = () => row("os-clock", row("os-ring", Object.assign(el("div", ""), { className: "os-time" })));
     const text = (tag, value) => Object.assign(el(tag, value), { dir: "auto", style: "white-space:pre-line" });
     const check = (label) => {
@@ -166,14 +169,15 @@
     };
     const screen = (step, ...nodes) => {
       say("");
-      const steps = row("os-steps", ...["Question", "History", "Checklist", ...(extra.length ? ["Extra"] : []), "Result"].map((name) => Object.assign(el("span", name), { className: name === step ? "on" : "" })));
+      const steps = row("os-steps", ...(player ? ["Video", "Questions", "Result"] : ["Question", "History", "Checklist", ...(extra.length ? ["Extra"] : []), "Result"]).map((name) => Object.assign(el("span", name), { className: name === step ? "on" : "" })));
       $("run").replaceChildren(steps, ...nodes);
       $("run").scrollIntoView();
     };
     const quit = () => button("Leave", leave, "os-ghost");
-    const boxes = x.checklist.map(check);
+    const boxes = checklist.map(check);
     const inputs = extra.map(() => Object.assign(el("textarea", ""), { rows: 3, dir: "auto", style: "width:100%" }));
 
+    const watch = () => screen("Video", text("h2", x.title), player, text("p", x.about), button("Next", questions, "btn"), " ", quit());
     const read = () => {
       const face = clock();
       screen("Question", face, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
@@ -189,10 +193,26 @@
       screen("Checklist", el("h2", "Which of these did you ask?"), ...boxes.map((b) => b.wrap),
         button(extra.length ? "Next" : "Finish", extra.length ? questions : result, "btn"), " ", quit());
     };
-    const questions = () => screen("Extra", el("h2", "Additional questions"),
-      ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), inputs[i]]),
-      button("Back", asked, "os-ghost"), " ", button("Finish", result, "btn"), " ", quit());
+    const questions = () => {
+      const answers = extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), inputs[i]]);
+      if (!player) return screen("Extra", el("h2", "Additional questions"), ...answers,
+        button("Back", asked, "os-ghost"), " ", button("Finish", result, "btn"), " ", quit());
+      player.pause();
+      const face = clock();
+      // التبديل بين الأسئلة والفيديو بدون إعادة المؤقت أو مسح الإجابات
+      const form = row("", ...answers), film = row("", player);
+      film.hidden = true;
+      const swap = button("▶ Watch the video again", () => {
+        film.hidden = !film.hidden;
+        form.hidden = !film.hidden;
+        if (film.hidden) player.pause();
+        swap.textContent = film.hidden ? "▶ Watch the video again" : "Back to questions";
+      }, "os-ghost");
+      screen("Questions", face, film, form, swap, " ", button("Finish", result, "btn"), " ", quit());
+      countdown(face.firstChild, Number($("length").value) || 8, result);
+    };
     const result = () => {
+      clearInterval(timer);
       const marks = extra.map(() => check("My answer was correct"));
       const score = el("div", ""), detail = el("p", "");
       score.className = "os-time";
@@ -200,7 +220,8 @@
         const did = boxes.filter((b) => b.box.checked).length, right = marks.filter((m) => m.box.checked).length;
         const percent = Math.round((100 * (did + right)) / (boxes.length + extra.length));
         score.textContent = percent + "%";
-        detail.textContent = "History: " + did + " of " + boxes.length + (extra.length ? " | Additional questions: " + right + " of " + extra.length : "");
+        detail.textContent = player ? "Questions: " + right + " of " + extra.length
+          : "History: " + did + " of " + boxes.length + (extra.length ? " | Additional questions: " + right + " of " + extra.length : "");
         data.scores[x.id] = percent;
         keep();
       };
@@ -208,14 +229,15 @@
       grade();
       queue.shift();
       screen("Result", el("h2", "Your result"), score, detail,
-        el("h3", "History questions"),
-        ...x.checklist.map((item, i) => text("p", (boxes[i].box.checked ? "✅ " : "❌ Missed: ") + item)),
-        ...(extra.length ? [el("h3", "Additional questions"), el("p", "Compare your answers, then tick the correct ones.")] : []),
+        ...(player ? [player] : [el("h3", "History questions")]),
+        ...checklist.map((item, i) => text("p", (boxes[i].box.checked ? "✅ " : "❌ Missed: ") + item)),
+        ...(extra.length ? [el("h3", player ? "Questions" : "Additional questions"), el("p", "Compare your answers, then tick the correct ones.")] : []),
         ...extra.flatMap((e, i) => [text("p", i + 1 + ". " + e.q), text("p", "Your answer: " + (inputs[i].value.trim() || "No answer")), text("p", "Model answer: " + e.a), marks[i].wrap]),
         ...(x.explanation ? [el("h3", "Case explanation"), text("p", x.explanation)] : []),
         button(queue.length ? "Next station" : "Back to stations", practise, "btn"));
     };
-    read();
+    if (player) watch();
+    else read();
   }
 
   for (const id of ["q", "status", "level", "type", "yield"]) $(id).oninput = draw;
