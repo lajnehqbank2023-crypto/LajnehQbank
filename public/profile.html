@@ -26,6 +26,8 @@
   </section>
   <section class="box"><h2>Study features</h2>
     <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="strike" style="width:auto;margin:0"> Cross out answers (✕ beside each choice)</label>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="draw" style="width:auto;margin:0"> Draw on questions</label>
+    <small style="display:block">Adds a ✏️ Draw button to each question. Drawings are saved on this device only: they won't appear on your other devices, and clearing your browser data deletes them.</small>
     <p id="featmsg" role="status"></p>
   </section>
   <section class="box"><h2>Change password</h2>
@@ -38,7 +40,7 @@
     </form>
   </section>
 </main></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=23"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=24"></script>
 <script>
 (async () => {
   const { data: { session } } = await db.auth.getSession();
@@ -57,15 +59,18 @@
 
   // Optional study features, saved to the account so they follow the student to any device
   const fresh = (await db.auth.getUser()).data?.user ?? user;
-  $("strike").checked = !!fresh.user_metadata?.strike;
-  $("strike").onchange = async () => {
-    const box = $("strike"), on = box.checked;
-    box.disabled = true;
-    const { error } = await db.auth.updateUser({ data: { strike: on } });
-    box.disabled = false;
-    if (error) box.checked = !on;
-    $("featmsg").textContent = error ? "Couldn't save your choice. Try again." : "Saved.";
-  };
+  for (const key of ["strike", "draw"]) {
+    const box = $(key);
+    box.checked = !!fresh.user_metadata?.[key];
+    box.onchange = async () => {
+      const on = box.checked;
+      box.disabled = true;
+      const { error } = await db.auth.updateUser({ data: { [key]: on } });
+      box.disabled = false;
+      if (error) box.checked = !on;
+      $("featmsg").textContent = error ? "Couldn't save your choice. Try again." : "Saved.";
+    };
+  }
 
   // Profile picture
   const bucket = db.storage.from("avatars"), path = user.id + "/avatar.jpg";
