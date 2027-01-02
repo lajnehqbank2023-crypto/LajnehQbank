@@ -814,7 +814,9 @@ $("copyPrompt").onclick = async () => {
     const text = "IMPORTANT: start numbering the new pictures from " + next + " (details at the end).\n\n" + (await res.text()) + `
 
 EXPLANATION STYLE (adds to the explanation rules above and replaces any fixed box routine)
-- Do not give every question the same shape. Use only the boxes that help this question, and skip the rest. Keep 📚 Sources last.
+- Do not give every question the same shape. Apart from the required boxes below, use only the boxes that help this question. Keep 📚 Sources last.
+- REQUIRED in every question: 🎯 Idea of the question (explain what the question is testing and how to think about it).
+- REQUIRED in every multiple-choice question: ❌ Why the other choices are wrong, one line for every other choice. Written questions have no ❌ box.
 - Three extra one-line callouts may go anywhere inside the explanation. Each is one whole line:
   "📝 ..." a short note
   "🚨 ..." an important alert or exam trap
