@@ -927,8 +927,12 @@ footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel
 .site-footer .in,.site-footer .bottom{max-width:1100px;margin:0 auto}
 .site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 24px;align-items:start}
 .site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-.site-footer .about img{width:64px;height:64px;object-fit:contain;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:filter .45s ease,transform .45s ease}
-.site-footer .about img.lit{filter:sepia(1) saturate(4) hue-rotate(145deg) drop-shadow(0 0 10px rgba(8,145,178,.6));transform:scale(1.08)}
+.site-footer .about .mark{padding:8px;border:0;border-radius:16px;background:#081b2b;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;transition:background .35s ease,transform .2s ease}
+.site-footer .about .mark[aria-pressed=true]{background:#fff;box-shadow:0 0 0 1px var(--line)}
+.site-footer .about .mark:active{transform:scale(.95)}
+.site-footer .about img{width:64px;height:64px;object-fit:contain;transition:filter .35s ease}
+/* White by default, original colours once tapped */
+.site-footer .about img:not(.lit){filter:brightness(0) invert(1)}
 .site-footer p{margin:0}
 .site-footer .about p{max-width:24rem}
 .site-footer .about .team{color:var(--ink);font-weight:700}
@@ -968,14 +972,14 @@ footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel
   const total = el("b", ""), count = Object.assign(el("p", ""), { className: "count", hidden: true });
   count.append(total, el("span", "Questions"));
   about.append(count);
-  // Tapping the footer logo lights it up for a moment
+  // Tap the footer logo to switch between white and its original colours
   const logo = about.querySelector("img");
-  let fade;
-  logo.onclick = () => {
-    logo.classList.add("lit");
-    clearTimeout(fade);
-    fade = setTimeout(() => logo.classList.remove("lit"), 1200);
-  };
+  const mark = Object.assign(el("button", ""), { type: "button", className: "mark" });
+  mark.setAttribute("aria-label", "Show the logo in colour");
+  mark.setAttribute("aria-pressed", "false");
+  logo.replaceWith(mark);
+  mark.append(logo);
+  mark.onclick = () => mark.setAttribute("aria-pressed", logo.classList.toggle("lit"));
   const refresh = async () => {
     const { data, error } = await db.rpc("question_count");
     if (error || data == null) return;
