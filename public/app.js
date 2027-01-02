@@ -264,6 +264,82 @@ async function showQuestions(subject) {
   for (const r of counts ?? []) tally(r.question_id, r.choice, Number(r.n));
   // Optional features the student turns on from the profile page
   const canStrike = !!who.data?.user?.user_metadata?.strike;
+  const canDraw = !!who.data?.user?.user_metadata?.draw;
+  let pen = false; // drawing mode, kept while moving between questions
+  // Pen layer over a question. Strokes stay in this browser only, measured against the width so they scale with it
+  function drawable(q, nodes) {
+    const key = "lajneh-draw:" + who.data.user.id + ":" + q.id;
+    let strokes = [], line = null, finger = null;
+    try { strokes = JSON.parse(localStorage.getItem(key)) || []; } catch {}
+    const canvas = make("canvas", "");
+    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:2";
+    const box = make("div", "", ...nodes, canvas);
+    box.style.cssText = "position:relative;display:flow-root";
+    const paint = () => {
+      const w = box.clientWidth, h = box.clientHeight, r = devicePixelRatio || 1;
+      if (!w) return;
+      canvas.width = w * r;
+      canvas.height = h * r;
+      const c = canvas.getContext("2d");
+      c.scale(r, r);
+      Object.assign(c, { strokeStyle: "#e11d48", lineWidth: 2.5, lineCap: "round", lineJoin: "round" });
+      for (const s of strokes) {
+        c.beginPath();
+        c.moveTo(s[0][0] * w, s[0][1] * w);
+        for (const [x, y] of s) c.lineTo(x * w, y * w);
+        c.stroke();
+      }
+    };
+    new ResizeObserver(paint).observe(box);
+    const keep = () => {
+      try { strokes.length ? localStorage.setItem(key, JSON.stringify(strokes)) : localStorage.removeItem(key); }
+      catch { say("Couldn't save the drawing on this device."); }
+    };
+    const point = (e) => {
+      const b = canvas.getBoundingClientRect();
+      return [e.clientX - b.left, e.clientY - b.top].map((v) => Math.round((v / b.width) * 10000) / 10000);
+    };
+    canvas.onpointerdown = (e) => {
+      if (line) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      finger = e.pointerId;
+      line = [point(e)];
+      strokes.push(line);
+      paint();
+    };
+    canvas.onpointermove = (e) => {
+      if (!line || e.pointerId !== finger) return;
+      line.push(point(e));
+      paint();
+    };
+    canvas.onpointerup = canvas.onpointercancel = (e) => {
+      if (!line || e.pointerId !== finger) return;
+      line = null;
+      keep();
+    };
+    const toggle = button("chip", "", () => { pen = !pen; apply(); });
+    const undo = button("chip", "↶ Undo", () => { strokes.pop(); keep(); paint(); });
+    const clear = button("chip", "🗑 Clear", () => {
+      if (!strokes.length || !confirm("Clear the drawing on this question?")) return;
+      strokes = [];
+      keep();
+      paint();
+    });
+    const apply = () => {
+      toggle.textContent = pen ? "✓ Done drawing" : "✏️ Draw";
+      toggle.setAttribute("aria-pressed", pen);
+      // Off: taps and scrolling pass through to the question
+      canvas.style.pointerEvents = pen ? "auto" : "none";
+      canvas.style.touchAction = pen ? "none" : "auto";
+      canvas.style.cursor = "crosshair";
+      undo.hidden = clear.hidden = !pen;
+    };
+    apply();
+    const bar = make("div", "", toggle, undo, clear);
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:8px 0";
+    return [bar, box];
+  }
   const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
   // Each question's newest result: true, false, or undefined when unsolved
   const last = new Map();
@@ -729,7 +805,7 @@ async function showQuestions(subject) {
         make("div", "topline", el("span", "Question " + (i + 1) + " of " + list.length), el("span", study ? "📖 Study mode" : "⏱ Exam mode")),
         bar,
         make("div", "run",
-          make("div", "card", make("div", "qhead", tags(q), flag), ...stem(q), ...body, make("div", "qnav", prev, next)),
+          make("div", "card", make("div", "qhead", tags(q), flag), ...(canDraw ? drawable(q, [...stem(q), ...body]) : [...stem(q), ...body]), make("div", "qnav", prev, next)),
           make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
             legend(study, flags.size), ...side)),
         button("chip", "End session", setup));
