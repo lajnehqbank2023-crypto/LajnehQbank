@@ -158,10 +158,10 @@
     const boxes = checklist.map(check);
     const inputs = extra.map(() => Object.assign(el("textarea", ""), { rows: 3, dir: "auto", style: "width:100%" }));
 
-    const watch = () => screen("Video", text("h2", x.title), player, text("p", x.about), button("Next", questions, "btn"), " ", quit());
+    const watch = () => screen("Video", player, text("p", x.about), button("Next", questions, "btn"), " ", quit());
     const read = () => {
       const face = clock();
-      screen("Question", face, text("h2", x.title), text("p", x.about), button("Next", history, "btn"), " ", quit());
+      screen("Question", face, text("p", x.about), button("Next", history, "btn"), " ", quit());
       countdown(face.firstChild, reading, history);
     };
     const history = () => {
@@ -231,7 +231,7 @@
         (player ? watch : history0)();
       };
       say("");
-      $("run").replaceChildren(text("h2", x.title), el("p", "Recommended: " + (player ? "questions " : "reading " + reading + " min, history ") + minutes + " min"),
+      $("run").replaceChildren(el("h2", "Before you start"), el("p", "Recommended: " + (player ? "questions " : "reading " + reading + " min, history ") + minutes + " min"),
         station.line, ...(player ? [] : [read.line]), button("Start", start, "btn"), " ", quit());
       $("run").scrollIntoView();
     };
