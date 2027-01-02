@@ -923,24 +923,29 @@ const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.face
   const globe = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>');
   const icon = (name) => (name === "Website" ? globe : `https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/${name.toLowerCase()}.svg`);
   const style = el("style", `
-footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6}
-.site-footer .in{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px 24px;align-items:start}
-.site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left}
-.site-footer .about .more{color:var(--muted);font-weight:400}
-.site-footer .about img{width:72px;height:72px;object-fit:contain}
+footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6;text-align:left}
+.site-footer .in,.site-footer .bottom{max-width:1100px;margin:0 auto}
+.site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 24px;align-items:start}
+.site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.site-footer .about img{width:64px;height:64px;object-fit:contain}
 .site-footer p{margin:0}
-.site-footer .about p{max-width:22rem;color:var(--ink);font-weight:700;text-wrap:balance}
-.site-footer h2{margin:0 0 10px;font-size:1rem;color:var(--ink)}
+.site-footer .about p{max-width:24rem}
+.site-footer .about .team{color:var(--ink);font-weight:700}
+.site-footer .count{margin-top:6px;padding:10px 16px;border:1px solid var(--line);border-radius:12px}
+.site-footer .count[hidden]{display:none}
+.site-footer .count b{margin-right:8px;font-size:1.5rem;color:var(--cyan);font-variant-numeric:tabular-nums}
+.site-footer h2{margin:0 0 12px;font-size:1rem;color:var(--ink)}
 .site-footer ul{margin:0;padding:0;list-style:none}
-.site-footer .pages{display:grid;gap:6px}
+.site-footer .pages{display:grid;gap:8px}
 .site-footer a{color:var(--muted);text-decoration:none;font-weight:500}
 .site-footer .pages a:hover{color:var(--cyan)}
-.site-footer .follow{grid-column:1/-1;text-align:center}
-.site-footer .social{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.site-footer .social a{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;color:var(--ink)}
+.site-footer .bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
+.site-footer .social{display:flex;flex-wrap:wrap;gap:10px}
+.site-footer .social a{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);border-radius:50%;color:var(--ink)}
 .site-footer .social a:hover{color:var(--cyan);border-color:var(--cyan)}
-.site-footer .social i{width:22px;height:22px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
-.site-footer .copy{max-width:1160px;margin:22px auto 0;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.8rem}`);
+.site-footer .social i{width:20px;height:20px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+.site-footer .copy{font-size:.8rem}
+@media (max-width:640px){.site-footer .in{grid-template-columns:1fr 1fr}.site-footer .about{grid-column:1/-1}}`);
   const link = (href, ...kids) => {
     const a = el("a", "");
     a.href = href;
@@ -956,9 +961,22 @@ footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel
   };
   const about = Object.assign(el("div", ""), { className: "about" });
   about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
-    el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."),
+    Object.assign(el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."), { className: "team" }),
     Object.assign(el("p", "Practise questions, save the ones that matter and follow your progress, one day at a time. Made by students, for students."), { className: "more" }));
-  const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"], ["Privacy policy", "privacy.html"], ["Terms", "terms.html"]]
+  // Live total of published questions; stays hidden if it can't be read
+  const total = el("b", ""), count = Object.assign(el("p", ""), { className: "count", hidden: true });
+  count.append(total, "questions and counting");
+  about.append(count);
+  const refresh = async () => {
+    const { data, error } = await db.rpc("question_count");
+    if (error || data == null) return;
+    total.textContent = Number(data).toLocaleString("en");
+    count.hidden = false;
+  };
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60 * 1000);
+  const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]].map(([text, href]) => link(href, text));
+  const legal = [["Privacy policy", "privacy.html"], ["Terms", "terms.html"]]
     .map(([text, href]) => link(href, text));
   const social = Object.entries(SOCIAL).filter(([, href]) => href).map(([name, href]) => {
     const i = el("i", "");
@@ -969,9 +987,14 @@ footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel
     return a;
   });
   const inner = Object.assign(el("div", ""), { className: "in" });
-  inner.append(about, section("links", "Quick links", "pages", pages), section("follow", "Follow us", "social", social));
+  inner.append(about, section("links", "Quick links", "pages", pages), section("legal", "Legal", "pages", legal));
+  const bottom = Object.assign(el("div", ""), { className: "bottom" });
+  const follow = Object.assign(el("ul", ""), { className: "social" });
+  follow.setAttribute("aria-label", "Follow us");
+  follow.append(...social.map((a) => { const li = el("li", ""); li.append(a); return li; }));
+  bottom.append(follow, Object.assign(el("p", "© " + new Date().getFullYear() + " Lajneh"), { className: "copy" }));
   const footer = Object.assign(el("footer", ""), { className: "site-footer" });
-  footer.append(inner, Object.assign(el("p", "© " + new Date().getFullYear() + " Lajneh"), { className: "copy" }));
+  footer.append(inner, bottom);
   document.querySelector("body > footer")?.remove();
   document.head.append(style);
   document.body.append(footer);
