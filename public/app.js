@@ -923,12 +923,11 @@ const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.face
   const globe = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>');
   const icon = (name) => (name === "Website" ? globe : `https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/${name.toLowerCase()}.svg`);
   const style = el("style", `
-footer.site-footer{margin:32px 0 0;padding:36px 20px 16px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6;text-align:left}
+footer.site-footer{--panel:#081b2b;--ink:#fff;--muted:#b7c6d4;--line:rgba(255,255,255,.18);--cyan:#22d3ee;margin:32px 0 0;padding:36px 20px 16px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6;text-align:left}
 .site-footer .in,.site-footer .bottom{max-width:1100px;margin:0 auto}
 .site-footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 24px;align-items:start}
 .site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-.site-footer .about .mark{padding:8px;border:0;border-radius:16px;background:#081b2b;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;transition:background .35s ease,transform .2s ease}
-.site-footer .about .mark[aria-pressed=true]{background:#fff;box-shadow:0 0 0 1px var(--line)}
+.site-footer .about .mark{padding:0;border:0;background:none;box-shadow:none;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;transition:transform .2s ease}
 .site-footer .about .mark:active{transform:scale(.95)}
 .site-footer .about img{width:64px;height:64px;object-fit:contain;transition:filter .35s ease}
 /* White by default, original colours once tapped */
