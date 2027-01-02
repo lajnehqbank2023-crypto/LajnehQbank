@@ -245,9 +245,10 @@ async function showQuestions(subject) {
       if (page.data.length < 1000) return { data };
     }
   };
-  const [qs, at] = await Promise.all([
+  const [qs, at, who] = await Promise.all([
     readAll(() => db.from("questions").select("*").eq("subject_id", subject.id).order("id")),
     readAll(() => db.from("attempts").select("question_id,correct,questions!inner(subject_id)").eq("questions.subject_id", subject.id).order("id", { ascending: false })),
+    db.auth.getUser(),
   ]);
   if (latest !== subject.id) return;
   if (qs.error || at.error) return say("Couldn't load questions. Choose the course again.");
@@ -261,6 +262,8 @@ async function showQuestions(subject) {
     stats.get(id).set(choice, (stats.get(id).get(choice) ?? 0) + n);
   };
   for (const r of counts ?? []) tally(r.question_id, r.choice, Number(r.n));
+  // Optional features the student turns on from the profile page
+  const canStrike = !!who.data?.user?.user_metadata?.strike;
   const all = qs.data.filter((q) => !q.review && (!q.image || q.image.startsWith("https://")));
   // Each question's newest result: true, false, or undefined when unsolved
   const last = new Map();
@@ -616,6 +619,7 @@ async function showQuestions(subject) {
     let i = 0, sending = false;
     const picks = new Map(), flags = new Set(), results = new Map();
     const opened = new Map(), revealed = new Set();
+    const struck = new Map(); // question -> indexes of crossed-out choices, for this session only
     const done = (q) => (study ? results.has(q) : picks.has(q));
     const go = (n) => {
       i = n; say(""); draw();
@@ -629,7 +633,10 @@ async function showQuestions(subject) {
       const bar = Object.assign(document.createElement("progress"), { max: list.length, value: i });
       let body;
       if (q.choices?.length) {
+        if (!struck.has(q)) struck.set(q, new Set());
+        const out = struck.get(q);
         const opts = q.choices.map((c, n) => optionButton(c, n, async () => {
+          out.delete(n);
           if (!study) { picks.set(q, c); return draw(); }
           opts.forEach((o) => (o.disabled = true));
           picks.set(q, c);
@@ -641,7 +648,27 @@ async function showQuestions(subject) {
           o.setAttribute("aria-pressed", picks.get(q) === q.choices[n]);
           if (shown) mark(o, q, q.choices[n], picks.get(q));
         });
-        body = [make("div", "options", ...opts), ...(shown ? explain(q) : [])];
+        // The ✕ sits beside each choice, since a button can't hold another button
+        const rows = !canStrike || shown ? opts : opts.map((o, n) => {
+          const off = out.has(n);
+          const x = button("chip", "✕", () => {
+            if (o.disabled) return; // an answer is being saved
+            if (off) out.delete(n);
+            else {
+              out.add(n);
+              if (!study && picks.get(q) === q.choices[n]) picks.delete(q);
+            }
+            draw();
+          });
+          x.setAttribute("aria-label", (off ? "Restore choice " : "Cross out choice ") + String.fromCharCode(65 + n));
+          x.setAttribute("aria-pressed", off);
+          x.style.cssText = "flex:none;min-width:40px;min-height:40px";
+          o.style.cssText = "flex:1;min-width:0" + (off ? ";opacity:.45;text-decoration:line-through" : "");
+          const row = make("div", "", o, x);
+          row.style.cssText = "display:flex;align-items:center;gap:8px";
+          return row;
+        });
+        body = [make("div", "options", ...rows), ...(shown ? explain(q) : [])];
       } else if (!study) {
         const typed = picks.get(q) ?? [];
         const parts = partsOf(q);
