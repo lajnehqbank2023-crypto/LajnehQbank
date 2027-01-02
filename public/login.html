@@ -20,6 +20,12 @@ body main.auth #msg.quiet{display:none}
 body main.auth #done{padding:40px 24px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px}
 body main.auth #done span{display:grid;place-items:center;width:88px;height:88px;margin:0 auto 20px;border-radius:50%;background:#159060;color:#fff;font-size:48px;line-height:1}
 body.finished nav span{visibility:hidden}
+/* raised buttons that sink when pressed */
+body main.auth .btn{box-shadow:0 6px 0 rgba(0,0,0,.28),0 10px 18px rgba(0,0,0,.18);transform:translateY(0);transition:transform .09s ease,box-shadow .09s ease,filter .15s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+body main.auth .btn:hover{filter:brightness(1.07)}
+body main.auth .btn:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)}
+body main.auth .btn[aria-busy=true]{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+@media (prefers-reduced-motion:reduce){body main.auth .btn{transition:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style></head><body>
 <nav><a href="index.html"><img class="logo" src="logo.png" alt="لجنة الطب والجراحة"></a><span><a href="index.html">Home</a> <a href="login.html" id="auth" aria-current="page">Login</a></span></nav>
@@ -34,6 +40,7 @@ body.finished nav span{visibility:hidden}
 <p id="msg" role="status"></p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script><script src="app.js?v=34"></script><script>
+document.addEventListener("touchstart", () => {}, { passive: true });
 // Turns the "Please wait" text into a spinner beside the button's own label
 (() => {
   const main = document.querySelector("main.auth"), msg = document.getElementById("msg");
