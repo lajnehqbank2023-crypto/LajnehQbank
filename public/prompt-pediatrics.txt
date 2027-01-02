@@ -24,19 +24,26 @@ Write for a student who wants to understand the idea: explain why and how, step 
 A line that starts with one of these emojis opens a box; the rest of that line is its title. Use them in this order:
 ⚠️ Watch out: ... (ONLY if students may confuse two things or references differ. Always first. 1 to 2 short lines with the important point only, never a source name, e.g. "Do not confuse A with B")
 🎯 Idea of the question
-📖 Concept (the teaching: the mechanism first, then how it shows in the patient and what to do)
+📖 Overview (what the disease or topic is, in 2 to 3 sentences)
+🧬 How it happens (simplified mechanism, as a short chain of cause and effect)
+🩺 Clinical features and exam tips (bullets grouped by system or sign, with the clue that points to the diagnosis in an exam)
+🔬 Investigations (use "### Step 1: ..." and "### Step 2: ..." in the order they are done, and say how to read the result)
+💊 Management (first-line treatment, supportive care, follow-up)
 ✅ Why the answer is correct
 ❌ Why the other choices are wrong (one line for EVERY other choice, starting with its text in bold, including when it would be correct)
-📊 Comparison (add a table whenever treatments or similar diseases are compared. One row per line as "| cell | cell |", header row first, no separator row, never "|" inside a cell, at most 4 columns)
+📊 Rapid revision (a table comparing the condition with its main differentials or treatments, e.g. "| Condition | Clinical clues | Key test | Management |". One row per line as "| cell | cell |", header row first, no separator row, never "|" inside a cell, at most 4 columns)
 🧠 Memory trick (optional)
 💡 Clinical pearl (optional)
 📚 Sources (always last and short: one line per source really used, with chapter or article title. This is the ONLY place for sources)
 
 FORMATTING
+- Use only the boxes that fit the question. A simple fact question needs no empty or forced sections.
+- Inside boxes, start each bullet with "- ". Use "### " only for sub-headings such as investigation steps.
+- Put names of tests and investigations in `backticks`, in "explanation" only.
 - **bold** for key terms. ==highlight== for the few facts the student must not miss (at most 3 per question). Do not nest them.
 - Never put references under paragraphs or inside boxes; they go only in 📚 Sources. Keep direct quotes very short.
 - Use ** only in pairs around a term, inside "explanation" and "answer". Never use it in "stem" or "choices".
-- No HTML, no other markdown except the comparison table, no font commands.
+- No HTML, no other markdown except the bullets, "### " sub-headings, backticks and the table described above, no font commands.
 
 PICTURES
 - Use "image" only for a picture that belongs to the question in the source. Otherwise null.
