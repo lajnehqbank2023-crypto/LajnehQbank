@@ -924,8 +924,9 @@ const SOCIAL = { Website: "https://www.msc-mu.com/", Facebook: "https://web.face
   const icon = (name) => (name === "Website" ? globe : `https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/${name.toLowerCase()}.svg`);
   const style = el("style", `
 footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel);border:0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;line-height:1.6}
-.site-footer .in{max-width:900px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px 24px;align-items:start}
-.site-footer .about{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.site-footer .in{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px 24px;align-items:start}
+.site-footer .about{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left}
+.site-footer .about .more{color:var(--muted);font-weight:400}
 .site-footer .about img{width:72px;height:72px;object-fit:contain}
 .site-footer p{margin:0}
 .site-footer .about p{max-width:22rem;color:var(--ink);font-weight:700;text-wrap:balance}
@@ -939,7 +940,7 @@ footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel
 .site-footer .social a{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;color:var(--ink)}
 .site-footer .social a:hover{color:var(--cyan);border-color:var(--cyan)}
 .site-footer .social i{width:22px;height:22px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
-.site-footer .copy{max-width:900px;margin:22px auto 0;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.8rem}`);
+.site-footer .copy{max-width:1160px;margin:22px auto 0;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.8rem}`);
   const link = (href, ...kids) => {
     const a = el("a", "");
     a.href = href;
@@ -955,7 +956,8 @@ footer.site-footer{margin:32px 0 0;padding:32px 20px 14px;background:var(--panel
   };
   const about = Object.assign(el("div", ""), { className: "about" });
   about.append(Object.assign(el("img", ""), { src: "logo.png", alt: "Lajneh logo" }),
-    el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."));
+    el("p", "Academic Team of the Medicine and Surgery Committee, Mu’tah University."),
+    Object.assign(el("p", "Practise questions, save the ones that matter and follow your progress, one day at a time. Made by students, for students."), { className: "more" }));
   const pages = [["Home", "index.html"], ["Courses", "index.html#courses"], ["Student Space", "dashboard.html"], ["Login", "login.html"]]
     .map(([text, href]) => link(href, text));
   const social = Object.entries(SOCIAL).filter(([, href]) => href).map(([name, href]) => {
