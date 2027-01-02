@@ -609,7 +609,14 @@ async function showQuestions(subject) {
   };
   const stem = (q) => [el("div", noStars(q.question)), ...picture(q)].map((n, i) => { if (!i) n.className = "qtext"; return n; });
   const yearTag = (y) => Object.assign(el("span", BATCHES[y] ? "🎓 " + BATCHES[y] + " · " + y : "🎓 " + y), { className: "ytag" });
-  const tags = (q) => make("div", "qtags", ...(q.years ?? []).map(yearTag), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
+  // اسم الدفعة بييجي من سطر "🎓 الاسم" جوّا التفسير
+  const batchTags = (q) => {
+    const batch = q.explanation?.match(/^\s*🎓\s*(.+)$/m)?.[1].trim();
+    if (!batch) return (q.years ?? []).map(yearTag);
+    return (q.years?.length ? q.years.map((y) => batch + " · " + y) : [batch])
+      .map((text) => Object.assign(el("span", "🎓 " + text), { className: "ytag" }));
+  };
+  const tags = (q) => make("div", "qtags", ...batchTags(q), ...[EXAMS[q.exam], q.topic?.replaceAll(">", "›")].filter(Boolean).map((t) => el("span", t)));
   // **bold** and ==highlight== without innerHTML
   const noStars = (t) => String(t).replaceAll("**", "");
   const inline = (text) => text.split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((t) =>
@@ -672,6 +679,7 @@ async function showQuestions(subject) {
         continue;
       }
       if (/^\[img:\d+/.test(line.trim())) continue; // not uploaded yet
+      if (line.trim().startsWith("🎓")) continue; // shown above the question
       // "### " is a sub-heading, "- " is a bullet
       const sub = line.trim().match(/^###\s+(.*)$/);
       if (sub) { section.append(rich("h5", "", sub[1])); continue; }
