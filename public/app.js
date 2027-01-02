@@ -650,7 +650,7 @@ async function showQuestions(subject) {
   function explain(q) {
     // Pediatric questions about vaccines also get the Jordanian schedule, even with no explanation of their own
     const asked = JSON.stringify({ ...q, explanation: undefined });
-    const addSchedule = /p(a)?ediatric|أطفال/i.test(subject.name) && VACCINE_WORDS.test(asked);
+    const addSchedule = !q.explanation?.includes("Jordan vaccination schedule") && /p(a)?ediatric|أطفال/i.test(subject.name) && VACCINE_WORDS.test(asked);
     const text = [q.explanation, addSchedule && JO_SCHEDULE].filter(Boolean).join("\n");
     if (!text) return [];
     const body = make("div", "xbody");
