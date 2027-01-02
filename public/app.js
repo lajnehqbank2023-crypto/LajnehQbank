@@ -780,6 +780,14 @@ async function showQuestions(subject) {
         body = [writtenParts(q, opened.get(q)), ...(full ? [...explain(q), ...(shown ? [] : [marks])] : [showAll])];
       }
       const flag = button("chip", flags.has(q) ? "🚩 Flagged" : "⚑ Flag question", () => { flags.has(q) ? flags.delete(q) : flags.add(q); draw(); });
+      const report = button("chip", "⚠️ Report", async () => {
+        const note = prompt("What's wrong with this question?")?.trim();
+        if (!note) return;
+        report.disabled = true;
+        const { error } = await db.from("reports").insert({ question_id: q.id, note: note.slice(0, 500) });
+        report.disabled = !error;
+        say(error ? "Couldn't send your report. Try again." : "Report sent. Thank you.");
+      });
       const prev = button("btn alt", "Previous", () => go(i - 1));
       prev.disabled = !i;
       const next = button("btn", i === list.length - 1 ? "Finish" : "Next question", () => (i === list.length - 1 ? ask() : go(i + 1)));
@@ -805,7 +813,7 @@ async function showQuestions(subject) {
         make("div", "topline", el("span", "Question " + (i + 1) + " of " + list.length), el("span", study ? "📖 Study mode" : "⏱ Exam mode")),
         bar,
         make("div", "run",
-          make("div", "card", make("div", "qhead", tags(q), flag), ...(canDraw ? drawable(q, [...stem(q), ...body]) : [...stem(q), ...body]), make("div", "qnav", prev, next)),
+          make("div", "card", make("div", "qhead", tags(q), make("div", "", flag, " ", report)), ...(canDraw ? drawable(q, [...stem(q), ...body]) : [...stem(q), ...body]), make("div", "qnav", prev, next)),
           make("div", "card side", el("h4", "Questions · " + count + " / " + list.length + " answered"), grid,
             legend(study, flags.size), ...side)),
         button("chip", "End session", setup));
