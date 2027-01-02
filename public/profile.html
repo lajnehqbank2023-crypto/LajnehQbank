@@ -24,6 +24,10 @@
     </div>
     <small>Saved on this device.</small>
   </section>
+  <section class="box"><h2>Study features</h2>
+    <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="strike" style="width:auto;margin:0"> Cross out answers (✕ beside each choice)</label>
+    <p id="featmsg" role="status"></p>
+  </section>
   <section class="box"><h2>Change password</h2>
     <form id="password">
       <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
@@ -34,7 +38,7 @@
     </form>
   </section>
 </main></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=14"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js?v=23"></script>
 <script>
 (async () => {
   const { data: { session } } = await db.auth.getSession();
@@ -50,6 +54,18 @@
     markSize();
   }));
   markSize();
+
+  // Optional study features, saved to the account so they follow the student to any device
+  const fresh = (await db.auth.getUser()).data?.user ?? user;
+  $("strike").checked = !!fresh.user_metadata?.strike;
+  $("strike").onchange = async () => {
+    const box = $("strike"), on = box.checked;
+    box.disabled = true;
+    const { error } = await db.auth.updateUser({ data: { strike: on } });
+    box.disabled = false;
+    if (error) box.checked = !on;
+    $("featmsg").textContent = error ? "Couldn't save your choice. Try again." : "Saved.";
+  };
 
   // Profile picture
   const bucket = db.storage.from("avatars"), path = user.id + "/avatar.jpg";
