@@ -379,13 +379,24 @@ document.head.append(el("style", `
 .pv-list{max-height:60vh;overflow:auto;border-block:1px solid var(--line);margin:12px 0}
 .pv-row{display:grid;grid-template-columns:3rem minmax(0,3fr) 3rem 3rem minmax(0,2fr) 8rem auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
 .pv-row .stem{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.pv-dialog{width:min(720px,94vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.pv-dialog{box-sizing:border-box;width:min(720px,94vw);max-height:90vh;overflow:auto;padding:20px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.pv-dialog h3{margin:0 0 16px}
+.pv-dialog label{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 16px;font-weight:500}
+.pv-dialog textarea,.pv-dialog input:not([type=radio]):not([type=checkbox]){box-sizing:border-box;width:100%;max-width:100%;margin:0;font-weight:400}
+.pv-dialog textarea{resize:vertical}
+.pv-dialog .qpic{display:block;max-width:100%;max-height:320px;margin:0 auto 16px}
+.pv-dialog .pv-note{margin:0 0 12px;font-size:.85em;opacity:.7;overflow-wrap:anywhere}
+.pv-dialog .choice.edit{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+.pv-dialog .choice.edit label{flex-direction:row;align-items:center;margin:0}
+.pv-dialog .choice.edit>input{flex:1;min-width:0}
+.pv-dialog label.pv-skip{flex-direction:row;align-items:center}
 @media(max-width:700px){.pv-row{grid-template-columns:2.5rem minmax(0,1fr) auto}.pv-row .extra{display:none}}`));
 
 function editDraft(q, number) {
   const dialog = node("dialog", "pv-dialog");
-  const field = (label, prop, tag = "textarea") => {
+  const field = (label, prop, tag = "textarea", rows = 3) => {
     const input = Object.assign(el(tag, ""), { value: q[prop] ?? "", dir: "auto" });
+    if (tag === "textarea") input.rows = rows;
     input.oninput = () => (q[prop] = input.value);
     const wrap = el("label", label);
     wrap.append(input);
@@ -393,7 +404,7 @@ function editDraft(q, number) {
   };
   dialog.append(node("h3", "", "Question " + number), field("Question", "stem"));
   if (q.image) {
-    dialog.append(node("p", "", q.image));
+    dialog.append(node("p", "pv-note", q.image));
     const file = pictureFiles.find((f) => parseInt(f.name, 10) === imageNo(q.image));
     const src = q.image.startsWith("https://") ? q.image : file && URL.createObjectURL(file);
     if (src) dialog.append(Object.assign(node("img", "qpic"), { src, alt: "Question picture" }));
@@ -411,16 +422,16 @@ function editDraft(q, number) {
     row.append(pick, text);
     dialog.append(row);
   });
-  if (!q.choices.length) dialog.append(field("Written answer", "answer"));
+  if (!q.choices.length) dialog.append(field("Written answer", "answer", "textarea", 8));
   if (q.generated?.length) dialog.append(node("p", "", "Choices written by AI: " + q.generated.join(", ")));
-  const skip = el("input", ""), skipLabel = el("label", " Exclude this question");
+  const skip = el("input", ""), skipLabel = node("label", "pv-skip", " Exclude this question");
   Object.assign(skip, { type: "checkbox", checked: !!q.skip });
   skip.onchange = () => (q.skip = skip.checked);
   skipLabel.prepend(skip);
   const done = node("button", "btn", "Done");
   done.type = "button";
   done.onclick = () => dialog.close();
-  dialog.append(field("Explanation (edit it if you change the answer)", "explanation"), field("Lecture", "topic", "input"),
+  dialog.append(field("Explanation (edit it if you change the answer)", "explanation", "textarea", 12), field("Lecture", "topic", "input"),
     field("Review note (clear it to publish)", "review", "input"), skipLabel, done);
   dialog.onclose = () => {
     const top = document.querySelector(".pv-list")?.scrollTop ?? 0;
@@ -436,6 +447,8 @@ function editDraft(q, number) {
 function drawPreview() {
   const box = $("preview");
   box.replaceChildren();
+  // One picture picker at a time: the later-upload box is hidden while a preview is open
+  $("laterPictures").hidden = !!drafts.length;
   if (!drafts.length) return;
   const all = drafts.flatMap((d) => d.data.questions);
   const kept = all.filter((q) => !q.skip);
@@ -820,6 +833,7 @@ async function uploadPictures(files, courseId = course()) {
   if (!courseId) return say("Choose a course first.");
   const input = $("pictures"), done = [], problems = [];
   input.disabled = true;
+  $("laterPictures").open = true;
   $("pictureReport").textContent = "Uploading…";
   try {
     const all = await fetchAll(courseId);
